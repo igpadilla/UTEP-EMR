@@ -8,6 +8,7 @@ import {
     getCourseStudents,
 } from "../services/instructorService.js";
 import { supabase } from "../supabase.js";
+import { formatFullName } from "../lib/formatName.js";
 
 
 const EMPTY_FORM = { course_number: "", crn: "", discipline: "" };
@@ -364,9 +365,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
 
                                 <div className="course-card-footer">
                                     <span className="course-card-instructor">
-                                        {instructor
-                                            ? `${instructor.first_name} ${instructor.last_name}`
-                                            : "—"}
+                                        {formatFullName(instructor)}
                                     </span>
                                     {(isOwner || canManageStudents) && (
                                         <div className="course-card-actions">
