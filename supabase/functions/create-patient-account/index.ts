@@ -61,7 +61,7 @@ export default {
             }
             return fail("Portal setup did not finish. Check the patient's portal status before retrying.", 500);
         }
-        await logAccountAction(ctx.supabaseAdmin, user.id, "PORTAL_ACCOUNT_CREATED", data.user.id);
+        await logAccountAction(ctx.supabaseAdmin, user.id, "PORTAL_ACCOUNT_CREATED", data.user.id, req);
         return Response.json({ account: { id: data.user.id, email } }, { status: 201 });
     }),
 };

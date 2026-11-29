@@ -24,6 +24,7 @@ import InstructorCases from "./InstructorCases.jsx";
 import TemplateBuilder from "./TemplateBuilder.jsx";
 import PatientManager from "./PatientManager.jsx";
 import PatientChart from "./PatientChart.jsx";
+import { logRecordView } from "../services/auditService.js";
 import CaseAssign from "./CaseAssign.jsx";
 import SimulationList from "./SimulationList.jsx";
 import { getSimEvents } from "../services/simulationService.js";
@@ -287,6 +288,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
 
     // ── Grading ──────────────────────────────────────────────────────────────
     function openReview(c) {
+        logRecordView("assigned_cases", c.id);
         setReviewCase(c);
         setReviewView("note");
         setReviewError("");

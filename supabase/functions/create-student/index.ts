@@ -137,7 +137,7 @@ export default {
     );
     }
 
-    await logAccountAction(ctx.supabaseAdmin, user.id, "ACCOUNT_CREATED", createdUser.user.id);
+    await logAccountAction(ctx.supabaseAdmin, user.id, "ACCOUNT_CREATED", createdUser.user.id, req);
 
     // Return only the information the frontend needs
 
