@@ -267,7 +267,7 @@ export default function FrontDeskSimBoard({ simId, onNavigate }) {
                                 <h4 style={{ margin: 0 }}>
                                     {selectedEnc.status === "med_complete"
                                     ? "Discharge"
-                                    : selectedEnc.status === "check_in" ? "Room Assignment" : "Check-in"}
+                                    : selectedEnc.status === "checked_in" ? "Room Assignment" : "Check-in"}
                                 </h4>
                                 <button type="button" onClick={() => setSelected(null)}
                                     style={{

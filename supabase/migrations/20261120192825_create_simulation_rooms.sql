@@ -430,6 +430,12 @@ grant select on public.simulation_room_assignments
 to authenticated;
 
 -- Enable Supabase Realtime for virtual room assignments.
-ALTER PUBLICATION supabase_realtime
-ADD TABLE public.simulation_room_assignments;
+-- supabase_realtime exists on Supabase Cloud; guarded for local PGlite tests.
+do $$
+begin
+    if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+        alter publication supabase_realtime add table public.simulation_room_assignments;
+    end if;
+end;
+$$;
 
