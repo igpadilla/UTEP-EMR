@@ -6,7 +6,7 @@ import {
 } from "../services/instructorService.js";
 import { getMyAssignedCases as getStudentAssignedCases } from "../services/studentCaseService.js";
 
-export default function Header({ user, onNavigate, canUseLivePatients = false, hideSearch = false }) {
+export default function Header({ user, onNavigate, canUseLivePatients = false, hideSearch = false, courseId = null }) {
     const profile = user?.profile ?? {};
     const accountType = profile.account_type ?? "user";
     const isAdmin = accountType === "admin";
@@ -61,6 +61,14 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
+    // Reset search state when switching between global and course-scoped views
+    useEffect(() => {
+        setQuery("");
+        setOpen(false);
+        setPatientResults([]);
+        setCaseResults([]);
+    }, [courseId]);
+
     // Live search across Patients & Cases when opened or query changes
     useEffect(() => {
         if (!open) return;
@@ -71,7 +79,7 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
         async function runQuickSearch() {
             setLoading(true);
             try {
-                const canQueryPatients = isAdmin || isInstructor || (isStudent && canUseLivePatients);
+                const canQueryPatients = !courseId && (isAdmin || isInstructor || (isStudent && canUseLivePatients));
 
                 const [patientsData, casesData] = await Promise.all([
                     canQueryPatients
@@ -90,7 +98,11 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
 
                 if (cancelled) return;
 
-                const filteredCases = (casesData ?? [])
+                const scopedCases = courseId
+                    ? (casesData ?? []).filter((c) => String(c.course_id) === String(courseId))
+                    : (casesData ?? []);
+
+                const filteredCases = scopedCases
                     .filter((c) => {
                         if (!q) return true;
                         const snap = c.patient_snapshot ?? c.patient_templates ?? {};
@@ -118,7 +130,7 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [query, open, isAdmin, isInstructor, isStudent, canUseLivePatients]);
+    }, [query, open, courseId, isAdmin, isInstructor, isStudent, canUseLivePatients]);
 
     const combinedItems = [
         ...caseResults.map((c) => ({ type: "case", item: c })),
@@ -209,8 +221,8 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
                             setOpen(true);
                         }}
                         onKeyDown={handleInputKeyDown}
-                        placeholder="Search Patients or Cases"
-                        aria-label="Search Patients or Cases"
+                        placeholder={courseId ? "Search patients in this course" : "Search Patients or Cases"}
+                        aria-label={courseId ? "Search patients in this course" : "Search Patients or Cases"}
                         className="w-full h-8 pl-8 pr-3 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 border border-slate-100 focus:border-slate-300 rounded-sm outline-none transition-colors"
                     />
                 </div>
@@ -228,14 +240,14 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
                             </div>
                         ) : combinedItems.length === 0 ? (
                             <div className="px-4 py-6 text-xs text-slate-400">
-                                No matching patients or cases found.
+                                {courseId ? "No matching patients found in this course." : "No matching patients or cases found."}
                             </div>
                         ) : (
                             <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                                 {caseResults.length > 0 && (
                                     <div className="py-1.5">
                                         <div className="px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-slate-400">
-                                            Cases
+                                            {courseId ? "Course Patients" : "Cases"}
                                         </div>
                                         {caseResults.map((c, idx) => {
                                             const snap = c.patient_snapshot ?? c.patient_templates ?? {};
