@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMyTemplates, getMyAssignedCases, deleteTemplate, searchPatients, gradeCase, archiveCase, unarchiveCase } from "../services/instructorService.js";
-import { getCaseAuditLogs } from "../services/auditService.js";
+import { getCaseAuditLogs, logRecordView } from "../services/auditService.js";
 import PTSoapNote from "../components/PTSoapNote.jsx";
 import DynamicClinicalNoteForm from "../components/DynamicClinicalNoteForm.jsx";
 import ClinicalNoteAddendums from "../components/ClinicalNoteAddendums.jsx";
@@ -173,6 +173,7 @@ export default function InstructorCases({ onNavigate, fromCourseId = null, fromC
     }
 
     function openReview(c) {
+        logRecordView("assigned_cases", c.id);
         setReviewCase(c);
         setReviewView("note");
         setReviewError("");
