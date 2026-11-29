@@ -3,6 +3,8 @@ import VitalsPanel from "../components/vitals/VitalsPanel.jsx";
 import ReferralManager from "../components/ReferralManager.jsx";
 import DiagnosticsPanel from "../components/diagnostics/DiagnosticsPanel.jsx";
 import PatientSummary from "../components/patient-chart/PatientSummary.jsx";
+import PatientDemographics from "../components/patient-chart/PatientDemographics.jsx";
+import CaseDetails from "../components/patient-chart/CaseDetails.jsx";
 import PatientAllergiesHistory from "../components/patient-chart/PatientAllergiesHistory.jsx";
 import PatientDiagnoses from "../components/patient-chart/PatientDiagnoses.jsx";
 import PatientImmunizations from "../components/patient-chart/PatientImmunizations.jsx";
@@ -15,15 +17,20 @@ import "./PatientChart.css";
 
 const EDITABLE_STATUSES = ["not started", "in progress", "revision_requested"];
 
-const TABS = ["Summary", "Vitals", "Labs & Imaging", "Notes", "Medications", "Allergies & History", "Diagnoses", "Visits", "Referrals"];
+const TABS = ["Summary", "Demographics", "Vitals", "Labs & Imaging", "Medications", "Allergies & History", "Diagnoses", "Visits", "Referrals"];
+// Case copies also get the case's details (scenario, instructions, assignment, feedback) and the student's clinical note.
+const CASE_TABS = ["Summary", "Case & Notes", ...TABS.slice(1)];
 
 
 export default function PatientChart({
     id, caseId, backTo, backId = null, onNavigate, canEditPatient = false, canManagePortal = false, embedded = false, onArchived, onPatientSaved, onPatientCreated, fromCourse = null, simMode = false,
+    hideCaseNote = false,   // the page shows its own note editor (Assigned Cases)
 }) {
     const creating = !id && !caseId && canEditPatient && Boolean(onPatientCreated);
+    const tabs = caseId ? CASE_TABS : TABS;
     const [patient, setPatient] = useState(null);
     const [caseStatus, setCaseStatus] = useState(null);
+    const [caseInfo, setCaseInfo] = useState(null);
     const [activeTab, setActiveTab] = useState("Summary");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -56,6 +63,7 @@ export default function PatientChart({
                 if (cancelled) return;
                 setPatient(chart.patient);
                 setCaseStatus(chart.caseStatus);
+                setCaseInfo(chart.caseInfo ?? null);
             } catch (loadError) {
                 if (!cancelled) setError(loadError.message);
             } finally {
@@ -98,13 +106,13 @@ export default function PatientChart({
     function moveTab(event, index) {
         if (editingSection) return;
         let next;
-        if (event.key === "ArrowRight") next = (index + 1) % TABS.length;
-        else if (event.key === "ArrowLeft") next = (index + TABS.length - 1) % TABS.length;
+        if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
         else if (event.key === "Home") next = 0;
-        else if (event.key === "End") next = TABS.length - 1;
+        else if (event.key === "End") next = tabs.length - 1;
         else return;
         event.preventDefault();
-        chooseTab(TABS[next]);
+        chooseTab(tabs[next]);
         tabButtons.current[next]?.focus();
     }
 
@@ -140,7 +148,7 @@ export default function PatientChart({
     const allergies = patientList(patient.allergies);
     const canEdit = canEditPatient && !caseId && (Boolean(patient.id) || creating);
     const locked = Boolean(caseId) && !EDITABLE_STATUSES.includes(caseStatus);
-    const activeIndex = TABS.indexOf(activeTab);
+    const activeIndex = tabs.indexOf(activeTab);
     const sectionProps = {
         patient, canEdit, onCancel: () => setEditingSection(null), onSaved: savedPatient, creating,
     };
@@ -148,7 +156,7 @@ export default function PatientChart({
     if (creating) return (
         <main className="chart-page">
             <div className="chart-content">
-                <PatientSummary {...sectionProps} editing />
+                <PatientDemographics {...sectionProps} editing />
             </div>
         </main>
     );
@@ -181,7 +189,7 @@ export default function PatientChart({
                 </div>
 
                 <nav className="chart-tabs" role="tablist" aria-label="Chart sections">
-                    {TABS.map((tab, index) => <button key={tab} type="button" role="tab"
+                    {tabs.map((tab, index) => <button key={tab} type="button" role="tab"
                         id={`chart-tab-${index}`} aria-controls={`chart-panel-${index}`}
                         aria-selected={tab === activeTab} tabIndex={tab === activeTab ? 0 : -1}
                         ref={(button) => { tabButtons.current[index] = button; }}
@@ -205,11 +213,23 @@ export default function PatientChart({
                         </button>
                     </div>
                 )}
-                {caseId && ["Summary", "Allergies & History", "Diagnoses"].includes(activeTab)
+                {caseId && ["Summary", "Demographics", "Allergies & History", "Diagnoses"].includes(activeTab)
                     && <p className="chart-edit-hint">These are the patient details saved with this case. They are read-only here.</p>}
 
-                {activeTab === "Summary" ? <PatientSummary {...sectionProps} editing={editingSection === "demographics"}
-                    onEdit={() => setEditingSection("demographics")} />
+                {activeTab === "Summary" ? <PatientSummary patient={patient} patientId={id} caseId={caseId} onOpenTab={chooseTab} />
+                    : activeTab === "Case & Notes" ? <>
+                        <CaseDetails patient={patient} caseInfo={caseInfo} />
+                        <section className="chart-case-note" aria-labelledby="chart-case-note-heading">
+                            <div className="chart-section-heading">
+                                <h2 id="chart-case-note-heading">Clinical note</h2>
+                            </div>
+                            {hideCaseNote
+                                ? <p className="chart-muted">Write and submit your note below the chart on this page.</p>
+                                : <NotesPanel caseId={caseId} simMode={simMode} locked={locked} />}
+                        </section>
+                    </>
+                    : activeTab === "Demographics" ? <PatientDemographics {...sectionProps} editing={editingSection === "demographics"}
+                        onEdit={() => setEditingSection("demographics")} />
                     : activeTab === "Allergies & History" ? <>
                         <PatientAllergiesHistory {...sectionProps} editing={editingSection === "history"}
                             onEdit={() => setEditingSection("history")} />
@@ -224,7 +244,6 @@ export default function PatientChart({
                         onEdit={() => setEditingSection("medications")} />
                     : activeTab === "Visits" ? <PatientVisits {...sectionProps} caseId={caseId} canManagePortal={canManagePortal} />
                     : activeTab === "Referrals" ? <ReferralManager patientId={id} caseId={caseId} readOnly={locked} />
-                    : activeTab === "Notes" ? <NotesPanel caseId={caseId} simMode={simMode} locked={locked} />
                     : <p className="chart-placeholder">{activeTab} is coming soon.</p>}
             </div>
 

@@ -71,6 +71,7 @@ try {
         }
         if (['assigned_cases', 'courses', 'simulation_participants'].some((table) => path.endsWith(`/${table}`))) return reply([]);
         if (path.endsWith('/profiles')) return reply({ user_id:user.id, first_name:records.patient.first_name, last_name:'Demo', account_type:accountType, active:accountActive, must_change_password:mustChange });
+        if (path.endsWith('/current_vital_sign_sets')) return reply([]);
         if (path.endsWith('/diagnostic_orders')) return reply([{ id:'order-one',patient_id:patientId,case_id:null,category:'lab',status:'completed',test_name:'Demo lab result',
             priority:'routine',coding_system:'LOINC',clinical_code:'demo',clinical_indication:'Fictional teaching record',created_at:'2026-10-01', diagnostic_results:[result] }]);
         if (path.endsWith('/rpc/set_diagnostic_result_portal_release')) {
