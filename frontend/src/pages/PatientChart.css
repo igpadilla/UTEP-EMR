@@ -56,14 +56,21 @@
   font-size: 0.85rem;
 }
 
+/* One row of tabs; scrolls sideways when the chart is narrow (e.g. inside Case Review) */
 .chart-tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: 1.5rem;
   margin-top: 1rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Room for each tab's -1px bottom margin, so the active underline still sits on the header border */
+  padding-bottom: 1px;
+  margin-bottom: -1px;
 }
 
 .chart-tab {
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-bottom: -1px;
   padding: 0.6rem 0;
   border: none;

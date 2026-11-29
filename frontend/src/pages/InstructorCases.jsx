@@ -4,6 +4,7 @@ import { getCaseAuditLogs } from "../services/auditService.js";
 import PTSoapNote from "../components/PTSoapNote.jsx";
 import DynamicClinicalNoteForm from "../components/DynamicClinicalNoteForm.jsx";
 import ClinicalNoteAddendums from "../components/ClinicalNoteAddendums.jsx";
+import PatientChart from "./PatientChart.jsx";
 import { getCaseCriteria, previewGrade } from "../lib/grading.js";
 
 const STATUS_STYLES = {
@@ -65,6 +66,7 @@ export default function InstructorCases({ onNavigate, fromCourseId = null, fromC
 
     // Review / grading modal
     const [reviewCase, setReviewCase] = useState(null);
+    const [reviewView, setReviewView] = useState("note");   // Case Review: "note" or "chart"
     const [reviewSubmitting, setReviewSubmitting] = useState(false);
     const [reviewError, setReviewError] = useState("");
     const [feedback, setFeedback] = useState("");
@@ -172,6 +174,7 @@ export default function InstructorCases({ onNavigate, fromCourseId = null, fromC
 
     function openReview(c) {
         setReviewCase(c);
+        setReviewView("note");
         setReviewError("");
         setFeedback(c.instructor_feedback ?? "");
         setAnnotations(c.chart_annotations ?? []);
@@ -640,8 +643,20 @@ export default function InstructorCases({ onNavigate, fromCourseId = null, fromC
                         {/* Split layout: left = student work, right = rubric */}
                         <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
 
-                            {/* Left — student note */}
-                            <div style={{ flex: "0 0 58%", overflowY: "auto", padding: "1.25rem", borderRight: "1px solid #e2e8f0" }}>
+                            {/* Left — student note or chart: takes the space the grading panel does not use */}
+                            <div style={{ flex: "1 1 auto", minWidth: 0, overflowY: "auto", padding: "1.25rem", borderRight: "1px solid #e2e8f0" }}>
+                                {/* Switch between the student's note and their case chart */}
+                                <div className="chart-actions" role="group" aria-label="Review view" style={{ marginBottom: "1rem" }}>
+                                    {[["note", "Student note"], ["chart", "Chart"]].map(([view, label]) => (
+                                        <button key={view} type="button" aria-pressed={reviewView === view}
+                                            className={reviewView === view ? "primary-action-button" : "secondary-action-button"}
+                                            onClick={() => setReviewView(view)}>{label}</button>
+                                    ))}
+                                </div>
+                                {reviewView === "chart" ? (
+                                    <PatientChart key={reviewCase.id} caseId={reviewCase.id} embedded canEditPatient={false}
+                                        hideCaseNote="The student's note is under Student note." onNavigate={onNavigate} />
+                                ) : <>
                                 <p className="case-modal-section-label">Patient Info</p>
                                 <div className="case-info-grid" style={{ marginBottom: "1rem" }}>
                                     {reviewCase.patient_snapshot?.age && (
@@ -779,10 +794,11 @@ export default function InstructorCases({ onNavigate, fromCourseId = null, fromC
                                         </div>
                                     </div>
                                 )}
+                                </>}
                             </div>
 
                             {/* Right — rubric scoring */}
-                            <div style={{ flex: "0 0 42%", overflowY: "auto", padding: "1.25rem", background: "#f8fafc" }}>
+                            <div style={{ flex: "0 0 400px", overflowY: "auto", padding: "1.25rem", background: "#f8fafc" }}>
                                 {(() => {
                                     const traps = reviewCase.patient_templates?.traps || reviewCase.patient_snapshot?.traps || [];
                                     if (traps.length === 0) return null;
@@ -1102,13 +1118,11 @@ const modalStyle = {
     overflow: "hidden",
 };
 
+// Case Review fills the whole screen.
 const gradingModalStyle = {
     background: "#fff",
-    borderRadius: "10px",
-    boxShadow: "0 20px 60px rgba(15,23,42,0.18)",
     width: "100%",
-    maxWidth: "1080px",
-    height: "88vh",
+    height: "100%",
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
