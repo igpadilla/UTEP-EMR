@@ -323,3 +323,78 @@
 .chart-archive-button {
   color: #b91c1c;
 }
+
+/* Case details: instructor chart annotations */
+.chart-case-annotations {
+  margin: 0.75rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+}
+
+.chart-case-annotations li + li {
+  margin-top: 0.35rem;
+}
+
+/* Summary: one card per chart tab, each linking to its tab */
+.chart-summary-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.chart-summary-card-heading h3 {
+  margin: 0;
+}
+
+.chart-summary-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary, #0f3b70);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart-summary-link:hover,
+.chart-summary-link:focus-visible {
+  text-decoration: underline;
+}
+
+.chart-summary-meta {
+  margin: 0 0 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.chart-summary-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.chart-summary-list li + li {
+  margin-top: 0.3rem;
+}
+
+.chart-summary-flag {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #b45309;
+}
+
+.chart-summary-flag-critical,
+.chart-summary-flag-critical_low,
+.chart-summary-flag-critical_high {
+  color: #b91c1c;
+}
+
+/* Case & Notes: the clinical note below the case details */
+.chart-case-note {
+  margin-top: 2rem;
+}

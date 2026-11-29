@@ -2,18 +2,20 @@ import { supabase } from "../supabase.js";
 import { demographicsToUpdate, historyToUpdate } from "../components/patient-chart/patientChartForm.js";
 import { logRecordView } from "./auditService.js";
 
-const PATIENT_FIELDS = "id, first_name, last_name, age, sex, date_of_birth, occupation, phone_number, email, address, emergency_contacts, allergies, medical_history, diagnoses, immunizations, current_medications, last_visit, last_visit_notes, updated_at";
+const PATIENT_FIELDS = "id, first_name, last_name, age, sex, date_of_birth, occupation, phone_number, email, address, emergency_contacts, allergies, medical_history, diagnoses, immunizations, current_medications, updated_at";
 
 
 export async function loadPatientChart({ patientId, caseId }) {
     if (caseId) {
         const { data, error } = await supabase.from("assigned_cases")
-            .select("patient_snapshot, encounter_status").eq("id", caseId).single();
+            .select("patient_snapshot, encounter_status, due_date, assignment_notes, instructor_feedback, chart_annotations, score, max_score")
+            .eq("id", caseId).single();
         if (error || !data?.patient_snapshot || typeof data.patient_snapshot !== "object" || Array.isArray(data.patient_snapshot)) {
             throw new Error("Could not load this case chart. Try again or go back to the case list.");
         }
         logRecordView("assigned_cases", caseId);
-        return { patient: data.patient_snapshot, caseStatus: data.encounter_status };
+        const { patient_snapshot, ...caseInfo } = data;
+        return { patient: patient_snapshot, caseStatus: data.encounter_status, caseInfo };
     }
 
     if (!patientId) throw new Error("Choose a patient before opening the chart.");
