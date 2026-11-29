@@ -6,7 +6,7 @@ import {
 } from "../services/instructorService.js";
 import { getMyAssignedCases as getStudentAssignedCases } from "../services/studentCaseService.js";
 
-export default function Header({ user, onNavigate, canUseLivePatients = false }) {
+export default function Header({ user, onNavigate, canUseLivePatients = false, hideSearch = false }) {
     const profile = user?.profile ?? {};
     const accountType = profile.account_type ?? "user";
     const isAdmin = accountType === "admin";
@@ -35,6 +35,7 @@ export default function Header({ user, onNavigate, canUseLivePatients = false })
 
     // Global Cmd+K / Ctrl+K shortcut to focus search
     useEffect(() => {
+        if (hideSearch) return;
         function handleGlobalKeyDown(e) {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
                 e.preventDefault();
@@ -47,7 +48,7 @@ export default function Header({ user, onNavigate, canUseLivePatients = false })
         }
         window.addEventListener("keydown", handleGlobalKeyDown);
         return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-    }, [open]);
+    }, [open, hideSearch]);
 
     // Close search dropdown on outside click
     useEffect(() => {
@@ -181,7 +182,10 @@ export default function Header({ user, onNavigate, canUseLivePatients = false })
 
     return (
         <header className="h-14 w-full bg-white border-b border-slate-100 px-6 flex items-center justify-between gap-6 sticky top-0 z-30">
-            {/* Global Quick-Jump Search (Cmd+K) */}
+            {/* Global Quick-Jump Search */}
+            {hideSearch ? (
+                <div className="flex-1" />
+            ) : (
             <div ref={containerRef} className="relative flex-1 max-w-md">
                 <div className="relative flex items-center">
                     <svg
@@ -205,14 +209,10 @@ export default function Header({ user, onNavigate, canUseLivePatients = false })
                             setOpen(true);
                         }}
                         onKeyDown={handleInputKeyDown}
-                        placeholder="Search Patients or Cases (Cmd+K)"
-                        aria-label="Search Patients or Cases (Cmd+K)"
-                        className="w-full h-8 pl-8 pr-16 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 border border-slate-100 focus:border-slate-300 rounded-sm outline-none transition-colors"
+                        placeholder="Search Patients or Cases"
+                        aria-label="Search Patients or Cases"
+                        className="w-full h-8 pl-8 pr-3 bg-slate-50/70 hover:bg-slate-50 focus:bg-white text-xs text-slate-900 placeholder:text-slate-400 border border-slate-100 focus:border-slate-300 rounded-sm outline-none transition-colors"
                     />
-
-                    <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 font-mono text-[10px] text-slate-400 border border-slate-200 bg-white rounded-sm absolute right-2 pointer-events-none">
-                        Cmd+K
-                    </kbd>
                 </div>
 
                 {/* Quick-Jump Dropdown */}
@@ -320,6 +320,7 @@ export default function Header({ user, onNavigate, canUseLivePatients = false })
                     </div>
                 )}
             </div>
+            )}
 
             {/* Right User Identity & Sign Out */}
             <div className="flex items-center gap-4 shrink-0">
