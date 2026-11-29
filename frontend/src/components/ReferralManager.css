@@ -116,3 +116,47 @@
     border: 1px solid #d1d5db;
     border-radius: 4px;
 }
+
+.referral-action-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Make urgent and stat referrals stand out */
+.referral-priority-urgent {
+    color: #b45309;
+}
+
+.referral-priority-stat {
+    color: #b91c1c;
+}
+
+/* SBAR and the structured response: label above each value */
+.referral-sbar,
+dl.referral-response {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.5rem 0 0;
+}
+
+.referral-sbar dt,
+dl.referral-response dt {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #6b7280;
+}
+
+.referral-sbar dd,
+dl.referral-response dd {
+    margin: 0;
+    font-size: 0.875rem;
+    white-space: pre-wrap;
+}
+
+.referral-action-box label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+}

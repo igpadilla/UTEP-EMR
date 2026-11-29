@@ -368,6 +368,9 @@ export async function assignCase(templateId, studentId, patientSnapshot, dueDate
             priority,
             reason,
             notes: patientSnapshot.initial_referral.notes?.trim() || null,
+            background: patientSnapshot.initial_referral.background?.trim() || null,
+            assessment: patientSnapshot.initial_referral.assessment?.trim() || null,
+            recommendation: patientSnapshot.initial_referral.recommendation?.trim() || null,
         });
         if (refError) {
             console.error("Failed to seed initial referral:", refError);

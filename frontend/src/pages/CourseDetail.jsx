@@ -116,6 +116,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
 
     // Grading modal (launched from gradebook)
     const [reviewCase, setReviewCase] = useState(null);
+    const [reviewView, setReviewView] = useState("note");   // Case Review: "note" or "chart"
     const [reviewSubmitting, setReviewSubmitting] = useState(false);
     const [reviewEditing, setReviewEditing] = useState(false);
     const [reviewError, setReviewError] = useState("");
@@ -287,6 +288,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
     // ── Grading ──────────────────────────────────────────────────────────────
     function openReview(c) {
         setReviewCase(c);
+        setReviewView("note");
         setReviewError("");
         setReviewEditing(false);
         setFeedback(c.instructor_feedback ?? "");
@@ -677,7 +679,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                     <div className="student-form-actions">
                                         <button className="primary-action-button" type="submit" disabled={enrolling}>{enrolling ? "Enrolling…" : "Enroll student"}</button>
                                         <button className="secondary-action-button" type="button" disabled={enrolling} onClick={() => setShowImport((value) => !value)}>
-                                            {showImport ? "Hide Roster Import" : "Import Roster as CSV"}</button>
+                                            {showImport ? "Hide Roster Import" : "Import Roster (CSV/XML)"}</button>
                                     </div>
                                 </form>
                                 {showImport && <BulkStudentImport course={course} onImported={reloadRoster} />}
@@ -1240,7 +1242,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
             {/* ── GRADING MODAL (from gradebook) ── */}
             {reviewCase && (
                 <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 210 }} onClick={closeReview}>
-                    <div style={{ background: "#fff", borderRadius: 10, boxShadow: "0 20px 60px rgba(15,23,42,0.18)", width: "100%", maxWidth: 1080, height: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }} onClick={(e) => e.stopPropagation()}>
+                    <div style={{ background: "#fff", width: "100%", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }} onClick={(e) => e.stopPropagation()}>
 
                         <div className="case-modal-header">
                             <div>
@@ -1258,8 +1260,20 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                         </div>
 
                         <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-                            {/* Left — student note */}
-                            <div style={{ flex: "0 0 58%", overflowY: "auto", padding: "1.25rem", borderRight: "1px solid #e2e8f0" }}>
+                            {/* Left — student note or chart: takes the space the grading panel does not use */}
+                            <div style={{ flex: "1 1 auto", minWidth: 0, overflowY: "auto", padding: "1.25rem", borderRight: "1px solid #e2e8f0" }}>
+                                {/* Switch between the student's note and their case chart */}
+                                <div className="chart-actions" role="group" aria-label="Review view" style={{ marginBottom: "1rem" }}>
+                                    {[["note", "Student note"], ["chart", "Chart"]].map(([view, label]) => (
+                                        <button key={view} type="button" aria-pressed={reviewView === view}
+                                            className={reviewView === view ? "primary-action-button" : "secondary-action-button"}
+                                            onClick={() => setReviewView(view)}>{label}</button>
+                                    ))}
+                                </div>
+                                {reviewView === "chart" ? (
+                                    <PatientChart key={reviewCase.id} caseId={reviewCase.id} embedded canEditPatient={false}
+                                        hideCaseNote="The student's note is under Student note." onNavigate={onNavigate} />
+                                ) : <>
                                 <p className="case-modal-section-label">Patient Info</p>
                                 <div className="case-info-grid" style={{ marginBottom: "1rem" }}>
                                     {reviewCase.patient_snapshot?.age && <div className="case-info-item"><span className="case-info-label">Age</span><span>{reviewCase.patient_snapshot.age}</span></div>}
@@ -1341,10 +1355,11 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                         </div>
                                     </div>
                                 )}
+                                </>}
                             </div>
 
                             {/* Right — rubric */}
-                            <div style={{ flex: "0 0 42%", overflowY: "auto", padding: "1.25rem", background: "#f8fafc" }}>
+                            <div style={{ flex: "0 0 400px", overflowY: "auto", padding: "1.25rem", background: "#f8fafc" }}>
                                 {(reviewCase.patient_templates?.expectations_rubric || reviewCase.patient_snapshot?.expectations_rubric) && (
                                     <div style={{ marginBottom: "1.25rem", padding: "0.85rem", background: "#f0f9ff", border: "1px solid #bae6fd", borderRadius: 8 }}>
                                         <p className="case-modal-section-label" style={{ color: "#0369a1", marginBottom: "0.3rem" }}>Expectations & Milestones</p>
