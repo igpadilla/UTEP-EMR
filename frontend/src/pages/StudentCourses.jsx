@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMyEnrolledCourses } from "../services/instructorService.js";
+import { formatFullName } from "../lib/formatName.js";
 
 const DISCIPLINE_BANNERS = {
     pharmacy:                  "linear-gradient(135deg, #0369a1 0%, #0891b2 100%)",
@@ -80,9 +81,7 @@ export default function StudentCourses({ onNavigate }) {
                                 </div>
                                 <div className="course-card-footer">
                                     <span className="course-card-instructor">
-                                        {instructor
-                                            ? `${instructor.first_name} ${instructor.last_name}`
-                                            : "—"}
+                                        {formatFullName(instructor)}
                                     </span>
                                 </div>
                             </div>

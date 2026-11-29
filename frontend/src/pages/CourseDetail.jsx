@@ -17,6 +17,7 @@ import {
     gradeSimParticipant,
 } from "../services/instructorService.js";
 import { getCaseCriteria, previewGrade } from "../lib/grading.js";
+import { formatFullName, formatInitials, formatLastFirst } from "../lib/formatName.js";
 import PTSoapNote from "../components/PTSoapNote.jsx";
 import DynamicClinicalNoteForm from "../components/DynamicClinicalNoteForm.jsx";
 import ClinicalNoteAddendums from "../components/ClinicalNoteAddendums.jsx";
@@ -445,9 +446,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
 
     const banner = DISCIPLINE_BANNERS[course.discipline] ?? DEFAULT_BANNER;
     const disciplineLabel = roles.find((r) => r.role_name === course.discipline)?.display_name ?? course.discipline;
-    const initials = instructor
-        ? `${instructor.first_name?.[0] ?? ""}${instructor.last_name?.[0] ?? ""}`.toUpperCase()
-        : "?";
+    const initials = formatInitials(instructor);
 
     return (
         <main style={{ paddingBottom: "2rem" }}>
@@ -482,7 +481,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                         </div>
                         <div>
                             <div style={{ fontWeight: 600, fontSize: "0.8rem", color: "var(--text)" }}>
-                                {instructor ? `${instructor.first_name} ${instructor.last_name}` : "—"}
+                                {formatFullName(instructor)}
                             </div>
                             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                                 Instructor
@@ -583,7 +582,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                                         </div>
                                                         {student && (
                                                             <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.1rem" }}>
-                                                                {student.first_name} {student.last_name}
+                                                                {formatFullName(student)}
                                                             </div>
                                                         )}
                                                     </div>
@@ -671,7 +670,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                             onChange={(event) => setStudentToEnroll(event.target.value)}>
                                             <option value="">Choose a student</option>
                                             {availableStudents.filter((student) => !students.some((enrolled) => enrolled.user_id === student.user_id))
-                                                .map((student) => <option key={student.user_id} value={student.user_id}>{student.last_name}, {student.first_name}</option>)}
+                                                .map((student) => <option key={student.user_id} value={student.user_id}>{formatLastFirst(student)}</option>)}
                                         </select>
                                     </div>
                                     <div className="student-form-actions">
@@ -703,7 +702,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                             return (
                                                 <div key={s.user_id} style={{ display: "grid", gridTemplateColumns: canManageStudents ? "1fr 1fr 120px 80px" : "1fr 1fr 120px", gap: "1rem", padding: "0.75rem 1.25rem", borderBottom: "1px solid var(--border)", fontSize: "0.875rem", alignItems: "center" }}>
                                                     <span style={{ fontWeight: 500, color: "var(--text)" }}>
-                                                        {s.last_name}, {s.first_name}
+                                                        {formatLastFirst(s)}
                                                     </span>
                                                     <span style={{ color: "var(--text-muted)" }}>{s.email ?? "—"}</span>
                                                     <span style={{ color: "var(--text-muted)" }}>{studentCases.length}</span>
@@ -771,7 +770,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                                     onKeyDown={(e) => e.key === "Enter" && setGradebookStudent(student)}
                                                 >
                                                     <span style={{ fontWeight: 500, color: "#0284c7", textDecoration: "underline" }}>
-                                                        {student.last_name}, {student.first_name}
+                                                        {formatLastFirst(student)}
                                                     </span>
                                                     <span style={{ color: "var(--text-muted)" }}>{sc.length}</span>
                                                     <span>
@@ -882,7 +881,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                                 <div>
                                                     <div style={{ fontWeight: 600, fontSize: "0.9375rem", color: "var(--text)", marginBottom: "0.15rem" }}>{a.title}</div>
                                                     <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                                                        {a.profiles ? `${a.profiles.first_name} ${a.profiles.last_name}` : "Instructor"} · {formatDate(a.created_at)}
+                                                        {formatFullName(a.profiles, "Instructor")} · {formatDate(a.created_at)}
                                                     </div>
                                                 </div>
                                                 {isOwner && (
@@ -1017,7 +1016,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                             <div className="course-detail-meta-row">
                                                 <span className="course-detail-meta-label">Instructor</span>
                                                 <span className="course-detail-meta-value">
-                                                    {instructor ? `${instructor.first_name} ${instructor.last_name}` : "—"}
+                                                    {formatFullName(instructor)}
                                                 </span>
                                             </div>
                                             <div className="course-detail-meta-row">
@@ -1070,7 +1069,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                 <div>
                                     <p style={{ margin: 0, fontSize: "0.75rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)" }}>Gradebook</p>
                                     <h3 style={{ margin: "0.15rem 0 0", fontSize: "1.1rem", fontWeight: 700, color: "var(--text)" }}>
-                                        {gradebookStudent.first_name} {gradebookStudent.last_name}
+                                        {formatFullName(gradebookStudent)}
                                     </h3>
                                     <p style={{ margin: "0.2rem 0 0", fontSize: "0.8rem", color: "var(--text-muted)" }}>
                                         {studentCases.length} case{studentCases.length !== 1 ? "s" : ""}
@@ -1411,7 +1410,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                 {reviewCase.profiles && (
                                     <div style={{ marginTop: "1rem" }}>
                                         <p className="case-modal-section-label">Submitted By</p>
-                                        <p style={{ margin: 0 }}>{reviewCase.profiles.first_name} {reviewCase.profiles.last_name}</p>
+                                        <p style={{ margin: 0 }}>{formatFullName(reviewCase.profiles)}</p>
                                     </div>
                                 )}
 
@@ -1530,7 +1529,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                     <p className="section-title" style={{ margin: 0 }}>Simulation Grade</p>
                                     <h3 style={{ margin: "0.2rem 0 0" }}>{simGrade.sim.title}</h3>
                                     <p style={{ margin: "0.15rem 0 0", fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                                        {simGrade.student.first_name} {simGrade.student.last_name}
+                                        {formatFullName(simGrade.student)}
                                         {simGrade.sim.ended_at && ` · ${formatDate(simGrade.sim.ended_at)}`}
                                     </p>
                                 </div>
