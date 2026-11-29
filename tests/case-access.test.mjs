@@ -351,6 +351,74 @@ test("a case built from a patient snapshots the whole chart into the student's c
     }
 });
 
+test("referrals follow pending, accepted, completed and cannot be rewritten", async () => {
+    const db = await setup();
+    try {
+        const [mine] = await as(db, NURSE_STUDENT, `insert into referrals(case_id, referring_user_id, target_discipline, reason, background, assessment, recommendation)
+            values ('${NURSE_CASE}','${NURSE_STUDENT}','Pharmacy','meds','HTN, T2DM','BP 100/56 on 3 agents','Review antihypertensives') returning id`);
+        const [theirs] = await as(db, TEACHER, `insert into referrals(case_id, referring_user_id, target_discipline, reason)
+            values ('${NURSE_CASE}','${TEACHER}','Nursing','vitals') returning id`);
+
+        // Students cannot fake a finished referral, rewrite what was sent, or skip steps.
+        await assert.rejects(as(db, NURSE_STUDENT, `insert into referrals(case_id, referring_user_id, target_discipline, reason, status)
+            values ('${NURSE_CASE}','${NURSE_STUDENT}','Pharmacy','x','completed')`), /start as pending/);
+        await assert.rejects(as(db, NURSE_STUDENT, `update referrals set reason = 'changed' where id = '${theirs.id}'`), /cannot be edited/);
+        await assert.rejects(as(db, NURSE_STUDENT, `update referrals set assessment = 'changed' where id = '${mine.id}'`), /cannot be edited/);
+        await assert.rejects(as(db, NURSE_STUDENT, `update referrals set status = 'completed', response_notes = 'fake' where id = '${theirs.id}'`), /pending to accepted/);
+        await assert.rejects(as(db, NURSE_STUDENT, `update referrals set status = 'accepted' where id = '${mine.id}'`), /you sent/);
+        await assert.rejects(as(db, NURSE_STUDENT, `update referrals set status = 'cancelled' where id = '${theirs.id}'`), /Only the person who sent/);
+
+        // The normal steps work and record who did them.
+        await as(db, NURSE_STUDENT, `update referrals set status = 'accepted' where id = '${theirs.id}'`);
+        await as(db, TEACHER, `update referrals set status = 'accepted' where id = '${mine.id}'`);
+        await assert.rejects(as(db, TEACHER, `update referrals set follow_up_plan = 'early' where id = '${mine.id}'`), /when completing/);
+        await as(db, TEACHER, `update referrals set status = 'completed', response_notes = 'Reviewed',
+            response_recommendations = 'Hold amlodipine', follow_up_plan = 'Recheck BP in 1 week' where id = '${mine.id}'`);
+        await assert.rejects(as(db, TEACHER, `update referrals set status = 'pending' where id = '${mine.id}'`), /pending to accepted/);
+        await as(db, NURSE_STUDENT, `update referrals set status = 'cancelled', cancel_reason = 'not needed' where id = '${theirs.id}'`)
+            .then(() => assert.fail("only the sender or an instructor can cancel"), (error) => assert.match(error.message, /Only the person who sent/));
+        await as(db, TEACHER, `update referrals set status = 'cancelled', cancel_reason = 'not needed' where id = '${theirs.id}'`);
+
+        const rows = (await db.query(`select id, status, accepted_by, completed_by, completed_at, cancelled_by, cancel_reason,
+            background, response_recommendations, follow_up_plan from referrals where case_id = '${NURSE_CASE}'`)).rows;
+        const done = rows.find((r) => r.id === mine.id), cancelled = rows.find((r) => r.id === theirs.id);
+        assert.equal(done.status, "completed");
+        assert.equal(done.accepted_by, TEACHER);
+        assert.equal(done.completed_by, TEACHER);
+        assert.ok(done.completed_at);
+        assert.equal(done.background, "HTN, T2DM");
+        assert.equal(done.response_recommendations, "Hold amlodipine");
+        assert.equal(done.follow_up_plan, "Recheck BP in 1 week");
+        assert.equal(cancelled.accepted_by, NURSE_STUDENT);
+        assert.equal(cancelled.cancelled_by, TEACHER);
+        assert.equal(cancelled.cancel_reason, "not needed");
+    } finally {
+        await db.close();
+    }
+});
+
+test("SBAR referrals and their responses are copied into a case", async () => {
+    const db = await setup();
+    const SBAR_TEMPLATE = "10000000-0000-4000-8000-000000000005";
+    const SBAR_CASE = "20000000-0000-4000-8000-000000000006";
+    try {
+        await as(db, TEACHER, `insert into referrals(patient_id, referring_user_id, target_discipline, reason, background, assessment, recommendation,
+                status, response_notes, response_recommendations, follow_up_plan)
+            values ('${PATIENT}', '${TEACHER}', 'Nursing', 'wound check', 'post-op day 2', 'dressing saturated', 'assess and redress',
+                'completed', 'clean wound', 'daily dressing', 'recheck in 2 days')`);
+        await as(db, TEACHER, `insert into patient_templates(id, instructor_id, first_name, last_name, age, chief_complaint, patient_id)
+            values ('${SBAR_TEMPLATE}','${TEACHER}','John','Doe',45,'wound','${PATIENT}')`);
+        await as(db, TEACHER, `insert into assigned_cases(id, template_id, student_id, assigned_by, course_id, patient_snapshot)
+            values ('${SBAR_CASE}','${SBAR_TEMPLATE}','${NURSE_STUDENT}','${TEACHER}','${NURSING_COURSE}','{"chief_complaint":"wound"}')`);
+        const [copy] = await as(db, NURSE_STUDENT, `select reason, background, assessment, recommendation, response_notes, response_recommendations, follow_up_plan
+            from referrals where case_id = '${SBAR_CASE}'`);
+        assert.deepEqual(Object.values(copy), ["wound check", "post-op day 2", "dressing saturated", "assess and redress",
+            "clean wound", "daily dressing", "recheck in 2 days"]);
+    } finally {
+        await db.close();
+    }
+});
+
 test("referrals on a patient's chart are copied into a case built from that patient", async () => {
     const db = await setup();
     const REF_TEMPLATE = "10000000-0000-4000-8000-000000000003";

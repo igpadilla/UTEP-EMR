@@ -24,7 +24,7 @@ const CASE_TABS = ["Summary", "Case & Notes", ...TABS.slice(1)];
 
 export default function PatientChart({
     id, caseId, backTo, backId = null, onNavigate, canEditPatient = false, canManagePortal = false, embedded = false, onArchived, onPatientSaved, onPatientCreated, fromCourse = null, simMode = false,
-    hideCaseNote = false,   // the page shows its own note editor (Assigned Cases)
+    hideCaseNote = false,   // the page shows the note itself; pass a string to change the message shown instead
 }) {
     const creating = !id && !caseId && canEditPatient && Boolean(onPatientCreated);
     const tabs = caseId ? CASE_TABS : TABS;
@@ -224,7 +224,7 @@ export default function PatientChart({
                                 <h2 id="chart-case-note-heading">Clinical note</h2>
                             </div>
                             {hideCaseNote
-                                ? <p className="chart-muted">Write and submit your note below the chart on this page.</p>
+                                ? <p className="chart-muted">{typeof hideCaseNote === "string" ? hideCaseNote : "Write and submit your note below the chart on this page."}</p>
                                 : <NotesPanel caseId={caseId} simMode={simMode} locked={locked} />}
                         </section>
                     </>
