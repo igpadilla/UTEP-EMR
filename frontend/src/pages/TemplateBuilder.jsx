@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import INSURANCE_PLANS from "../data/insurance_plans.json";
 import {
     getTemplateById,
     getPatientById,
@@ -10,6 +11,7 @@ import TagSelector from "../components/TagSelector.jsx";
 import MedicationSelector from "../components/MedicationSelector.jsx";
 import PatientChart from "./PatientChart.jsx";
 import { validateRubric } from "../lib/grading.js";
+import { ageFromDob } from "../lib/age.js";
 import "./TemplateBuilder.css";
 import { getReferralDisciplines } from "../services/referralService.js";
 
@@ -32,12 +34,15 @@ const EMPTY_FORM = {
     occupation: "",
     emergency_contact_name: "",
     emergency_contact_phone: "",
+    address: "",
     allergies: [],
     medical_history: [],
     chief_complaint: "",
     student_instructions: "",
     hidden_diagnosis: "",
+    patient_script: "",
     answer_key: "",
+    expected_insurance_plan_id: "",
 };
 
 const DEFAULT_RUBRIC_CRITERIA = [
@@ -69,6 +74,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
     }
 
     const [form, setForm] = useState(EMPTY_FORM);
+    const dobAge = ageFromDob(form.date_of_birth);
     const [expectationsRubric, setExpectationsRubric] = useState("");
     const [baseline, setBaseline] = useState([{ key: "", value: "" }]);
     const [traps, setTraps] = useState([]);
@@ -129,6 +135,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             sex: p.sex ?? "",
             phone_number: p.phone_number ?? "",
             email: p.email ?? "",
+            address: p.address ?? "",
             occupation: p.occupation ?? "",
             emergency_contact_name: p.emergency_contacts?.[0]?.name ?? "",
             emergency_contact_phone: p.emergency_contacts?.[0]?.phone ?? "",
@@ -163,12 +170,15 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                         occupation: t.occupation ?? "",
                         emergency_contact_name: t.emergency_contact_name ?? "",
                         emergency_contact_phone: t.emergency_contact_phone ?? "",
+                        address: t.address ?? "",
                         allergies: Array.isArray(t.allergies) ? t.allergies : [],
                         medical_history: Array.isArray(t.medical_history) ? t.medical_history : [],
                         chief_complaint: t.chief_complaint ?? "",
                         student_instructions: t.student_instructions ?? "",
                         hidden_diagnosis: t.hidden_diagnosis ?? "",
+                        patient_script: t.patient_script ?? "",
                         answer_key: t.answer_key ?? "",
+                        expected_insurance_plan_id: t.expected_insurance_plan_id ?? "",
                     });
                     
                     if (t.current_medications) {
@@ -309,7 +319,8 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
         }
 
         // Check everything first so every missing field is highlighted, not just the first.
-        const age = parseInt(form.age, 10);
+        // Age comes from the date of birth when there is one
+        const age = ageFromDob(form.date_of_birth) ?? parseInt(form.age, 10);
         const bad = {};
         if (!form.first_name.trim()) bad.first_name = true;
         if (!form.last_name.trim()) bad.last_name = true;
@@ -362,6 +373,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             occupation: form.occupation.trim() || null,
             emergency_contact_name: form.emergency_contact_name.trim() || null,
             emergency_contact_phone: form.emergency_contact_phone.trim() || null,
+            address: form.address.trim() || null,
             allergies: form.allergies,
             medical_history: form.medical_history,
             current_medications: medications,
@@ -371,7 +383,9 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             rubric_criteria: rubricCriteria,
             student_instructions: form.student_instructions.trim() || null,
             hidden_diagnosis: form.hidden_diagnosis.trim() || null,
+            patient_script: form.patient_script.trim() || null,
             answer_key: form.answer_key.trim() || null,
+            expected_insurance_plan_id: form.expected_insurance_plan_id || null,
             expectations_rubric: expectationsRubric.trim() || null,
             initial_referral: isTypedPatient && initialReferral.target_discipline ? initialReferral : null,
             patient_id: linkedPatientId,
@@ -579,15 +593,22 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             </div>
 
                             <div className="student-form-field">
-                                <label htmlFor="age">Age <span aria-hidden="true">*</span></label>
-                                <input id="age" name="age" type="number" min="0" max="150" value={form.age}
-                                    onChange={handleChange} required disabled={submitting} aria-invalid={flag("age")} />
+                                <label htmlFor="age">Age {dobAge == null && <span aria-hidden="true">*</span>}</label>
+                                <input id="age" name="age" type="number" min="0" max="150" value={dobAge ?? form.age}
+                                    onChange={handleChange} readOnly={dobAge != null} required={dobAge == null}
+                                    title={dobAge != null ? "Calculated from the date of birth" : undefined}
+                                    disabled={submitting} aria-invalid={flag("age")} />
                             </div>
 
                             <div className="student-form-field">
                                 <label htmlFor="sex">Sex</label>
-                                <input id="sex" name="sex" type="text" value={form.sex}
-                                    onChange={handleChange} disabled={submitting} />
+                                <select id="sex" name="sex" className="instructor-select" value={form.sex}
+                                    onChange={handleChange} disabled={submitting}>
+                                    <option value="">Not recorded</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    {form.sex && !["Male", "Female"].includes(form.sex) && <option value={form.sex}>{form.sex}</option>}
+                                </select>
                             </div>
 
                             <div className="student-form-field">
@@ -617,6 +638,12 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             <div className="student-form-field">
                                 <label htmlFor="emergency_contact_phone">Emergency Contact Phone</label>
                                 <input id="emergency_contact_phone" name="emergency_contact_phone" type="tel" value={form.emergency_contact_phone}
+                                    onChange={handleChange} disabled={submitting} />
+                            </div>
+
+                            <div className="student-form-field instructor-form-wide">
+                                <label htmlFor="address">Address</label>
+                                <textarea id="address" name="address" rows={2} value={form.address}
                                     onChange={handleChange} disabled={submitting} />
                             </div>
 
@@ -705,6 +732,43 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             disabled={submitting}
                             className="instructor-textarea"
                             placeholder="e.g. You are a pharmacist student on rotation. The patient presents to the emergency department..."
+                        />
+                    </div>
+                </div>
+
+                <div className="instructor-form-section">
+                    <h3 className="instructor-form-section-title">Patient Script</h3>
+                    <p className="instructor-baseline-hint">
+                        What the patient says when presenting. Shown to observers and patient actors during the simulation.
+                    </p>
+                    <div className="instructor-form-grid" style={{ marginBottom: "1rem" }}>
+                        <div className="student-form-field">
+                            <label htmlFor="expected_insurance_plan_id">Expected Insurance Plan</label>
+                            <select
+                                id="expected_insurance_plan_id"
+                                name="expected_insurance_plan_id"
+                                className="form-input"
+                                value={form.expected_insurance_plan_id}
+                                onChange={handleChange}
+                                disabled={submitting}
+                            >
+                                <option value="">— None / not applicable —</option>
+                                {INSURANCE_PLANS.map(p => (
+                                    <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="student-form-field instructor-form-wide">
+                        <textarea
+                            id="patient_script"
+                            name="patient_script"
+                            rows={5}
+                            value={form.patient_script}
+                            onChange={handleChange}
+                            disabled={submitting}
+                            className="instructor-textarea"
+                            placeholder="e.g. 'I've had this sharp chest pain since this morning, it gets worse when I breathe in…'"
                         />
                     </div>
                 </div>

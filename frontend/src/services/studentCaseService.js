@@ -4,7 +4,7 @@ import { logCaseAction, ACTION_TYPES } from "./auditService.js";
 export async function getMyAssignedCases() {
     const { data, error } = await supabase
         .from("assigned_cases")
-        .select("*")
+        .select("*, sim_encounter:simulation_encounters!assigned_case_id ( id )")
         .order("assigned_at", { ascending: false });
     if (error) throw error;
     return data;

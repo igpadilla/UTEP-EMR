@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../supabase.js";
 import PatientRegistrationForm from "../components/PatientRegistrationForm.jsx";
 import PatientFiles from "../components/PatientFiles.jsx";
+import { patientAge } from "../lib/age.js";
 
 export default function PatientManager({ onNavigate, embedded = false }) {
     const [patients, setPatients] = useState([]);
@@ -14,7 +15,7 @@ export default function PatientManager({ onNavigate, embedded = false }) {
         return (
             (p.first_name ?? "").toLowerCase().includes(q) ||
             (p.last_name ?? "").toLowerCase().includes(q) ||
-            String(p.age ?? "").includes(q) ||
+            String(patientAge(p) ?? "").includes(q) ||
             (p.id ?? "").toLowerCase().includes(q)
         );
     });
@@ -135,7 +136,7 @@ export default function PatientManager({ onNavigate, embedded = false }) {
                                             style={{ cursor: "pointer" }}
                                         >
                                             <td style={{ fontWeight: 500 }}>{p.first_name} {p.last_name}</td>
-                                            <td>{p.age}</td>
+                                            <td>{patientAge(p)}</td>
                                             <td>{p.sex || "—"}</td>
                                             <td>{new Date(p.created_at).toLocaleDateString()}</td>
                                         </tr>

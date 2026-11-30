@@ -15,7 +15,7 @@ const ROLE_LABELS = {
     med: { label: "Med Student", color: "#0369a1", bg: "#e0f2fe" },
     front_desk: { label: "Front Desk", color: "#7c3aed", bg: "#ede9fe" },
     patient_actor: { label: "Patient Actor", color: "#0f766e", bg: "#ccfbf1" },
-    observer: { label: "Observer", color: "#64748b", bg: "#f1f5f9" },
+    observer: { label: "Patient Actor", color: "#0f766e", bg: "#ccfbf1" },
 };
 
 function memberName(m) {
@@ -134,7 +134,8 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
     const isEnded = sim?.status === "ended";
     const allRolesAssigned = members.length > 0 && members.every(m => m.assigned_role);
     const canStart = isLobby && allRolesAssigned;
-    const canSwitch = isActive && sim?.sim_type === "lobby" && sim?.current_round === 1;
+    const maxRounds = sim?.sim_format === "full" ? 3 : 2;
+    const canSwitch = isActive && sim?.sim_type === "lobby" && (sim?.current_round ?? 1) < maxRounds;
 
     const templateById = Object.fromEntries(templates.map(t => [t.id, t]));
     // Templates available from lobby_template_ids
@@ -232,7 +233,7 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                     const tpl = m.assigned_template_id ? templateById[m.assigned_template_id] : null;
                                     return (
                                         <div key={m.id} style={{
-                                            display: "grid", gridTemplateColumns: "1fr 150px 200px",
+                                            display: "grid", gridTemplateColumns: "1fr 150px 200px", gap: "1rem",
                                             padding: "0.75rem 1.25rem", borderBottom: "1px solid var(--border)",
                                             alignItems: "center", fontSize: "0.875rem"
                                         }}>
@@ -250,7 +251,6 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                                     <option value="med">Med Student</option>
                                                     <option value="front_desk">Front Desk</option>
                                                     <option value="patient_actor">Patient Actor</option>
-                                                    <option value="observer">Observer</option>
                                                 </select>
                                             ) : badge ? (
                                                 <span style={{ ...badge, padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.75rem", fontWeight: 600, display: "inline-block" }}>
@@ -330,10 +330,15 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
 
                         {canSwitch && (
                             <section className="course-detail-section" style={{ padding: "1.25rem", marginBottom: "1rem", background: "#eff6ff", border: "1px solid #bfdbfe" }}>
-                                <h4 style={{ margin: "0 0 0.5rem", color: "#1d4ed8" }}>Switch Roles — Round 2</h4>
+                                <h4 style={{ margin: "0 0 0.5rem", color: "#1d4ed8" }}>
+                                    Switch Roles — Round {(sim?.current_round ?? 1) + 1}
+                                </h4>
                                 <p style={{ fontSize: "0.8rem", color: "#1e40af", marginBottom: "1rem" }}>
-                                    Med ↔ Front Desk. Each student gets a fresh patient template.
-                                    Requires {medCount} unused template{medCount !== 1 ? "s" : ""} in the lobby pool.
+                                    {sim?.sim_format === "full"
+                                        ? "Front Desk → Med, Med → Patient Actor, Patient Actor → Front Desk. Each new med student gets a fresh patient."
+                                        : sim?.sim_format === "fast_pace"
+                                            ? "Patient Actor → Med, Med → Patient Actor. Each new med student gets a fresh patient."
+                                            : "Front Desk → Med, Med → Front Desk. Each new med student gets a fresh patient."}
                                 </p>
                                 <button
                                     type="button"
@@ -347,11 +352,11 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                             </section>
                         )}
 
-                        {isActive && sim?.current_round === 2 && (
+                        {isActive && !canSwitch && (sim?.current_round ?? 1) >= maxRounds && (
                             <section className="course-detail-section" style={{ padding: "1.25rem", background: "#f0fdf4", border: "1px solid #bbf7d0" }}>
-                                <h4 style={{ margin: "0 0 0.25rem", color: "#15803d" }}>Round 2 Active</h4>
+                                <h4 style={{ margin: "0 0 0.25rem", color: "#15803d" }}>Round {sim?.current_round} Active</h4>
                                 <p style={{ fontSize: "0.8rem", color: "#166534", margin: 0 }}>
-                                    Roles have been switched. Students are working their second patient.
+                                    Final round — all role rotations completed.
                                 </p>
                             </section>
                         )}

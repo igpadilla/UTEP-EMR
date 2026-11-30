@@ -8,7 +8,8 @@ const patient = {first_name:'Ana',last_name:'Smith',age:0,date_of_birth:'2026-11
     emergency_contacts:[{name:'Pat',phone:'555-0111'}],id:'private-id',portal_password:'PRIVATE'};
 
 test('patient CSV round-trips structured chart fields, zero values and commas without credentials',()=>{
-    const text = patientFileText([patient],'csv');
+    // No date of birth, so the saved age (zero) is what round-trips
+    const text = patientFileText([{...patient,date_of_birth:''}],'csv');
     assert.ok(!text.includes('private-id') && !text.includes('PRIVATE'));
     const parsed = parsePatientFile(text);
     assert.deepEqual(parsed.errors,[]);
@@ -22,7 +23,7 @@ test('patient CSV round-trips structured chart fields, zero values and commas wi
 
 test('patient imports validate the whole file and reject duplicates, bad dates, lists and unknown headers',()=>{
     const parse = (record)=>parsePatientFile(patientFileText([record],'csv'));
-    assert.ok(parse({...patient,age:-1}).errors.length);
+    assert.ok(parse({...patient,age:-1,date_of_birth:''}).errors.length);
     assert.ok(parse({...patient,date_of_birth:'2026-02-30'}).errors.length);
     assert.ok(parse({...patient,immunizations:[{vaccine:'Demo',date:'2026-02-30'}]}).errors.length);
     assert.ok(parse({...patient,current_medications:[{name:{invalid:true}}]}).errors.length);

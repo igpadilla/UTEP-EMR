@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPatientFromChart, saveDemographics } from "../../services/patientChartService.js";
 import { demographicsToForm, localToday } from "./patientChartForm.js";
+import { ageFromDob, formatDob, patientAge } from "../../lib/age.js";
 
 
 function Detail({ label, value }) {
@@ -13,6 +14,7 @@ export default function PatientDemographics({ patient, canEdit, editing, onEdit,
     const [form, setForm] = useState({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const dobAge = ageFromDob(form.date_of_birth);
 
     function beginEdit() {
         setForm(demographicsToForm(patient));
@@ -65,9 +67,11 @@ export default function PatientDemographics({ patient, canEdit, editing, onEdit,
                         </select>
                     </div>
                     <div className="chart-field">
-                        <label htmlFor="chart-age">Age *</label>
+                        <label htmlFor="chart-age">Age{dobAge == null && " *"}</label>
                         <input id="chart-age" name="age" type="number" min={0} max={150} step={1}
-                            value={form.age ?? ""} onChange={changeField} required />
+                            value={dobAge ?? form.age ?? ""} onChange={changeField}
+                            readOnly={dobAge != null} required={dobAge == null}
+                            title={dobAge != null ? "Calculated from the date of birth" : undefined} />
                     </div>
                     <div className="chart-field">
                         <label htmlFor="chart-date_of_birth">Date of birth</label>
@@ -129,8 +133,8 @@ export default function PatientDemographics({ patient, canEdit, editing, onEdit,
                 <dl className="chart-details">
                     <Detail label="First name" value={patient.first_name} />
                     <Detail label="Last name" value={patient.last_name} />
-                    <Detail label="Age" value={patient.age} />
-                    <Detail label="Date of birth" value={patient.date_of_birth} />
+                    <Detail label="Age" value={patientAge(patient)} />
+                    <Detail label="Date of birth" value={formatDob(patient.date_of_birth)} />
                     <Detail label="Sex" value={patient.sex} />
                     <Detail label="Occupation" value={patient.occupation} />
                 </dl>
