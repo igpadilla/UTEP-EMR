@@ -101,7 +101,7 @@ try {
         if (url.pathname.endsWith("/assigned_cases")) return reply({ patient_snapshot: casePatient, encounter_status: caseStatus });
         if (url.pathname.endsWith("/rpc/has_permission")) return reply(true);
         if (url.pathname.endsWith("/rpc/can_record_case_vitals")) return reply(true);
-        if (["current_vital_sign_sets", "vital_sign_sets", "referrals", "diagnostic_orders"].some((table) => url.pathname.endsWith(`/${table}`))) return reply([]);
+        if (["current_vital_sign_sets", "vital_sign_sets", "referrals", "diagnostic_orders", "roles"].some((table) => url.pathname.endsWith(`/${table}`))) return reply([]);
         throw new Error(`Unexpected chart test request: ${request.method()} ${url.pathname}`);
     });
 
@@ -110,6 +110,7 @@ try {
     await page.getByRole("alert").filter({ hasText: "Could not load this patient chart" }).waitFor();
     await page.getByRole("button", { name: "Try again", exact: true }).click();
     await page.getByRole("heading", { name: "Patient summary", exact: true }).waitFor();
+    await page.getByRole("tab", { name: "Demographics", exact: true }).click();
     await page.getByText("123 Example Street", { exact: true }).waitFor();
     await page.getByText("Sam", { exact: true }).waitFor();
     console.log("PASS: Summary loads saved demographics and all contacts; failed loads can be retried");
@@ -229,6 +230,8 @@ try {
     await page.getByRole("tab", { name: "Allergies & History", exact: true }).focus();
     await page.keyboard.press("Home");
     await page.keyboard.press("ArrowRight");
+    await page.getByRole("heading", { name: "Demographics", exact: true }).waitFor();
+    await page.keyboard.press("ArrowRight");
     await page.getByRole("heading", { name: "Vitals flowsheet", exact: true }).waitFor();
     await page.getByRole("tab", { name: "Labs & Imaging", exact: true }).click();
     await page.getByRole("heading", { name: "Labs & Imaging", exact: true }).waitFor();
@@ -239,6 +242,7 @@ try {
     console.log("PASS: keyboard tab navigation, Vitals, Referrals, and back navigation still work");
 
     await visit("role=instructor");
+    await page.getByRole("tab", { name: "Demographics", exact: true }).click();
     await page.getByRole("button", { name: "Edit demographics", exact: true }).waitFor();
     await visit("role=student");
     await page.getByRole("heading", { name: "Patient summary", exact: true }).waitFor();
@@ -251,6 +255,9 @@ try {
         await page.getByRole("heading", { name: "Case Patient", exact: false }).waitFor();
         assert.equal(reads.filter((r) => r.path.endsWith("/patients")).length, before);
         assert.equal(await page.getByRole("button", { name: "Edit demographics", exact: true }).count(), 0);
+        await page.getByRole("tab", { name: "Case & Notes", exact: true }).click();
+        await page.getByRole("heading", { name: "Case details", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Clinical note", exact: true }).waitFor();
         await page.getByRole("tab", { name: "Allergies & History", exact: true }).click();
         await page.getByText("Case pollen", { exact: true }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Edit allergies and history", exact: true }).count(), 0);

@@ -24,8 +24,9 @@ try {
   if(path.endsWith('/profiles'))return reply({user_id:user.id,first_name:'Demo',last_name:'Admin',account_type:accountType,active:true,must_change_password:false});
   if(path.endsWith('/rpc/has_permission'))return reply(false);
   if(path.endsWith('/rpc/log_record_view'))return reply(null);
+  if(path.endsWith('/rpc/log_patient_export'))return reply(null);
   if(path.endsWith('/rpc/my_live_patient_access'))return reply({read:false,register:false,schedule:false,checkIn:false});
-  if(['courses','assigned_cases','simulation_participants','roles','profile_roles','course_enrollments'].some(table=>path.endsWith('/'+table)))return reply([]);
+  if(['courses','assigned_cases','simulation_participants','roles','profile_roles','course_enrollments','current_vital_sign_sets','diagnostic_orders'].some(table=>path.endsWith('/'+table)))return reply([]);
   if(path.endsWith('/patients')) {
    if(req.method()==='POST') {
     const data=req.postDataJSON(); writes.push(data);

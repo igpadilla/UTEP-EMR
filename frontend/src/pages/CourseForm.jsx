@@ -8,6 +8,7 @@ import {
     getCourseStudents,
 } from "../services/instructorService.js";
 import { supabase } from "../supabase.js";
+import { formatFullName } from "../lib/formatName.js";
 
 
 const EMPTY_FORM = { course_number: "", crn: "", discipline: "" };
@@ -56,6 +57,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
     const [deletingId, setDeletingId] = useState(null);
     const [error, setError]           = useState("");
     const [success, setSuccess]       = useState("");
+    const [search, setSearch]         = useState("");
 
     useEffect(() => {
         async function load() {
@@ -168,6 +170,21 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
 
     const disciplineLabel = (role_name) =>
         roles.find((r) => r.role_name === role_name)?.display_name ?? role_name;
+
+    const filteredCourses = courses.filter((c) => {
+        const q = search.trim().toLowerCase();
+        if (!q) return true;
+        const abbr = c.discipline ? (DISCIPLINE_ABBR[c.discipline] ?? "") : "";
+        const fullDiscipline = c.discipline ? (disciplineLabel(c.discipline) ?? "") : "";
+        const instructorName = [c.profiles?.first_name, c.profiles?.last_name].filter(Boolean).join(" ");
+        return (
+            (c.course_number ?? "").toLowerCase().includes(q) ||
+            (c.crn ?? "").toLowerCase().includes(q) ||
+            abbr.toLowerCase().includes(q) ||
+            fullDiscipline.toLowerCase().includes(q) ||
+            instructorName.toLowerCase().includes(q)
+        );
+    });
 
     if (loading) {
         return (
@@ -288,15 +305,45 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                 </div>
             )}
 
+            {/* -------------------Local Course Search------------------- */}
+            {courses.length > 0 && !formOpen && (
+                <div className="mb-5 max-w-md relative flex items-center">
+                    <svg
+                        className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        aria-hidden="true"
+                    >
+                        <circle cx="11" cy="11" r="7" />
+                        <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+                    </svg>
+                    <input
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search courses by number, CRN, discipline, or instructor"
+                        aria-label="Search courses"
+                        className="w-full h-9 pl-8 pr-3 bg-white text-xs text-slate-900 placeholder:text-slate-400 border border-slate-200 focus:border-utep-blue rounded-sm outline-none transition-colors"
+                    />
+                </div>
+            )}
+
             {/* -------------------Course Cards------------------- */}
             {courses.length === 0 ? (
                 <div className="patients-empty-state">
                     <strong>No courses yet</strong>
                     <p>Click "+ Add Course" to create your first course.</p>
                 </div>
+            ) : filteredCourses.length === 0 ? (
+                <div className="patients-empty-state">
+                    <strong>No courses match your search</strong>
+                    <p>Try a different course number, CRN, discipline, or instructor name.</p>
+                </div>
             ) : (
                 <div className="course-grid">
-                    {courses.map((c) => {
+                    {filteredCourses.map((c) => {
                         const isOwner = c.instructor_id === currentUserId;
                         const instructor = c.profiles;
                         const banner = DISCIPLINE_BANNERS[c.discipline] ?? DEFAULT_BANNER;
@@ -318,9 +365,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
 
                                 <div className="course-card-footer">
                                     <span className="course-card-instructor">
-                                        {instructor
-                                            ? `${instructor.first_name} ${instructor.last_name}`
-                                            : "—"}
+                                        {formatFullName(instructor)}
                                     </span>
                                     {(isOwner || canManageStudents) && (
                                         <div className="course-card-actions">

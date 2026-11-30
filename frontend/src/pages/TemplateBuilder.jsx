@@ -11,6 +11,11 @@ import MedicationSelector from "../components/MedicationSelector.jsx";
 import PatientChart from "./PatientChart.jsx";
 import { validateRubric } from "../lib/grading.js";
 import "./TemplateBuilder.css";
+import { getReferralDisciplines } from "../services/referralService.js";
+
+// Used only if the clinical roles cannot be loaded.
+const REFERRAL_DISCIPLINES = ["Physical Therapy", "Pharmacy", "Occupational Therapy", "Speech-Language Pathology",
+    "Nursing", "Social Work", "Psychiatry"];
 
 const EMPTY_FORM = {
     title: "",
@@ -75,7 +80,8 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
     const [currentStep, setCurrentStep] = useState(0);
     const [activeTab, setActiveTab] = useState("allergies");
     const [medications, setMedications] = useState([]);
-    const [initialReferral, setInitialReferral] = useState({ target_discipline: "", priority: "routine", reason: "", notes: "" });
+    const [initialReferral, setInitialReferral] = useState({ target_discipline: "", priority: "routine", reason: "", notes: "", background: "", assessment: "", recommendation: "" });
+    const [referralDisciplines, setReferralDisciplines] = useState(REFERRAL_DISCIPLINES);
     // A linked case takes its patient details from the patient's chart.
     const [linkedPatientId, setLinkedPatientId] = useState(isFromPatient ? patientId : null);
     const isLinked = Boolean(linkedPatientId);
@@ -134,6 +140,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
 
     useEffect(() => {
         getMyCourses().then(setCourses).catch(console.error);
+        getReferralDisciplines().then((names) => names.length && setReferralDisciplines(names)).catch(console.error);
     }, []);
 
     useEffect(() => {
@@ -182,7 +189,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             : DEFAULT_RUBRIC_CRITERIA
                     );
                     if (t.initial_referral) {
-                        setInitialReferral(t.initial_referral);
+                        setInitialReferral({ background: "", assessment: "", recommendation: "", notes: "", ...t.initial_referral });
                     }
                     if (t.patient_id) {
                         setLinkedPatientId(t.patient_id);
@@ -774,13 +781,9 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                                 className="instructor-search-input"
                             >
                                 <option value="">-- None --</option>
-                                <option value="Physical Therapy">Physical Therapy</option>
-                                <option value="Pharmacy">Pharmacy</option>
-                                <option value="Occupational Therapy">Occupational Therapy</option>
-                                <option value="Speech-Language Pathology">Speech-Language Pathology</option>
-                                <option value="Nursing">Nursing</option>
-                                <option value="Social Work">Social Work</option>
-                                <option value="Psychiatry">Psychiatry</option>
+                                {referralDisciplines.map((name) => <option key={name} value={name}>{name}</option>)}
+                                {initialReferral.target_discipline && !referralDisciplines.includes(initialReferral.target_discipline)
+                                    && <option value={initialReferral.target_discipline}>{initialReferral.target_discipline}</option>}
                             </select>
                         </div>
                         <div className="student-form-field">
@@ -800,7 +803,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                     {initialReferral.target_discipline && (
                         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginTop: "0.75rem" }}>
                             <div className="student-form-field">
-                                <label>Reason for Consult</label>
+                                <label>Situation (reason for consult)</label>
                                 <input
                                     type="text"
                                     placeholder="e.g. Evaluate gait instability after right-sided stroke"
@@ -810,6 +813,21 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                                     className="instructor-search-input"
                                 />
                             </div>
+                            {[["background", "Background", "e.g. 68 y/o, right-sided stroke 5 days ago, HTN"],
+                                ["assessment", "Assessment", "e.g. Needs moderate assist to stand, unsteady gait"],
+                                ["recommendation", "Recommendation", "e.g. Evaluate and treat; advise on safe discharge"]].map(([key, label, placeholder]) => (
+                                <div className="student-form-field" key={key}>
+                                    <label>{label}</label>
+                                    <textarea
+                                        rows={2}
+                                        placeholder={placeholder}
+                                        value={initialReferral[key] ?? ""}
+                                        onChange={(e) => setInitialReferral({ ...initialReferral, [key]: e.target.value })}
+                                        disabled={submitting}
+                                        className="instructor-search-input"
+                                    />
+                                </div>
+                            ))}
                             <div className="student-form-field">
                                 <label>Referring Provider / Clinical Notes</label>
                                 <input

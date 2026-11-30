@@ -84,7 +84,6 @@ export function parsePatientFile(text) {
                     }
                 }
                 const details = demographicsToUpdate(demographicsToForm(record), {});
-                delete details.last_visit; delete details.last_visit_notes;
                 // The file supplies these contacts. The demographic form only edits one contact.
                 delete details.emergency_contacts;
                 Object.assign(patient, details);

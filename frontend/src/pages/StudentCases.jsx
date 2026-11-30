@@ -358,6 +358,7 @@ export default function StudentCases({ onNavigate, openCaseId = null, fromCourse
                             key={`chart-${activeCase.id}`}
                             caseId={activeCase.id}
                             canEditPatient={false}
+                            hideCaseNote
                             embedded
                             onNavigate={onNavigate}
                         />
@@ -367,48 +368,11 @@ export default function StudentCases({ onNavigate, openCaseId = null, fromCourse
                 {/* Case body */}
                 <div className="case-modal-body" style={{ maxWidth: "none", padding: 0 }}>
 
-                    {/* Revision requested feedback */}
-                    {activeCase.encounter_status === "revision_requested" && (
-                        <div className="case-modal-section" style={{ background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "8px", padding: "1rem" }}>
-                            <p className="case-modal-section-label" style={{ color: "#c2410c" }}>Revision Requested by Instructor</p>
-                            {activeCase.instructor_feedback && (
-                                <div style={{ marginBottom: "0.75rem" }}>
-                                    <span className="case-info-label">Feedback</span>
-                                    <div className="case-notes-readonly" style={{ marginTop: "0.25rem" }}>
-                                        {activeCase.instructor_feedback}
-                                    </div>
-                                </div>
-                            )}
-                            {activeCase.chart_annotations?.length > 0 && (
-                                <div style={{ marginBottom: "0.75rem" }}>
-                                    <span className="case-info-label">Chart Annotations</span>
-                                    {activeCase.chart_annotations.map((a, i) => (
-                                        <div key={i} style={{ background: "#ffffff", border: "1px solid #fed7aa", borderRadius: "6px", padding: "0.5rem 0.75rem", marginTop: "0.4rem", fontSize: "0.875rem" }}>
-                                            <strong style={{ fontSize: "0.75rem", textTransform: "uppercase", color: "#c2410c" }}>{a.section}: </strong>
-                                            {a.comment}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                            {activeCase.score != null && (
-                                <div>
-                                    <span className="case-info-label">Current Score</span>
-                                    <p style={{ margin: "0.2rem 0 0", fontWeight: 600 }}>
-                                        {activeCase.score} / {activeCase.max_score ?? 100} pts
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Completed feedback */}
-                    {activeCase.encounter_status === "completed" && activeCase.instructor_feedback && (
-                        <div className="case-modal-section">
-                            <p className="case-modal-section-label">Instructor Feedback</p>
-                            <div className="case-notes-readonly">
-                                {activeCase.instructor_feedback}
-                            </div>
-                        </div>
+                    {/* Feedback, annotations and score are shown in the chart's Case & Notes tab */}
+                    {(activeCase.encounter_status === "revision_requested" || activeCase.instructor_feedback || activeCase.score != null) && (
+                        <p className="case-modal-section">
+                            Your instructor's feedback and score are in the chart's <strong>Case &amp; Notes</strong> tab.
+                        </p>
                     )}
 
                     {/* Clinical documentation */}
