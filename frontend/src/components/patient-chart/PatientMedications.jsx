@@ -38,7 +38,12 @@ export default function PatientMedications({ patient, canEdit, editing, onEdit, 
                 <form onSubmit={save}>
                     <fieldset disabled={saving}>
                         <legend className="chart-sr-only">Current medications</legend>
-                        <MedicationSelector value={medications} onChange={setMedications} />
+                        <MedicationSelector
+                            value={medications}
+                            onChange={setMedications}
+                            allergies={Array.isArray(patient.allergies) ? patient.allergies : []}
+                            patientId={patient.id}
+                        />
                     </fieldset>
                     {error && <p className="form-message form-message-error" role="alert">{error}</p>}
                     <div className="chart-actions">

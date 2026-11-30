@@ -650,6 +650,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             <MedicationSelector 
                                 value={medications} 
                                 onChange={setMedications} 
+                                allergies={form.allergies}
                             />
                         )}
                     </div>
