@@ -591,8 +591,13 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
 
                             <div className="student-form-field">
                                 <label htmlFor="sex">Sex</label>
-                                <input id="sex" name="sex" type="text" value={form.sex}
-                                    onChange={handleChange} disabled={submitting} />
+                                <select id="sex" name="sex" className="instructor-select" value={form.sex}
+                                    onChange={handleChange} disabled={submitting}>
+                                    <option value="">Not recorded</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    {form.sex && !["Male", "Female"].includes(form.sex) && <option value={form.sex}>{form.sex}</option>}
+                                </select>
                             </div>
 
                             <div className="student-form-field">
