@@ -113,7 +113,7 @@ export default function PatientRegistrationForm( {onPatientCreated}){
 
                     <div className="student-form-field">
                         <label>Phone Number</label>
-                        <input name="phone_number" value={form.phone_number} onChange={handleChange} disabled={submitting} />
+                        <input type="tel" name="phone_number" value={form.phone_number} onChange={handleChange} disabled={submitting} />
                     </div>
                     
                     <div className="student-form-field">
@@ -128,7 +128,7 @@ export default function PatientRegistrationForm( {onPatientCreated}){
                     
                     <div className="student-form-field">
                         <label>Emergency Contact Phone</label>
-                        <input name="emergency_contact_phone" value={form.emergency_contact_phone} onChange={handleChange} disabled={submitting} />
+                        <input type="tel" name="emergency_contact_phone" value={form.emergency_contact_phone} onChange={handleChange} disabled={submitting} />
                     </div>
 
                     <div className="student-form-field student-form-field-wide" style={{ padding: "1rem", border: "1px solid #e0e0e0", borderRadius: "8px", background: "#fcfcfc", marginTop: "1rem" }}>
