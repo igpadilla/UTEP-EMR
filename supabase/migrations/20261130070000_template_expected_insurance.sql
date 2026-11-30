@@ -2,4 +2,4 @@
 -- the correct plan and the grade modal can compare it against what was recorded.
 
 alter table public.patient_templates
-    add column expected_insurance_plan_id text null;
+    add column if not exists expected_insurance_plan_id text null;

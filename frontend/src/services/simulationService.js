@@ -292,7 +292,7 @@ export async function getSimEncounters(simId) {
             id, simulation_id, template_id, status, arrival_type, scheduled_time,
             assigned_med_id, med_owner_id, assigned_case_id, round,
             arrived_at, checked_in_at, med_started_at, med_completed_at,
-            discharged_at, checked_in_by, discharge_notes, insurance_plan_id, script, script_progress,
+            discharged_at, checked_in_by, discharged_by, discharge_notes, insurance_plan_id, script, script_progress,
             actor:profiles!patient_actor_id ( user_id, first_name, last_name ),
             med_student:profiles!assigned_med_id ( user_id, first_name, last_name ),
             front_desk:profiles!checked_in_by ( user_id, first_name, last_name )
@@ -388,6 +388,10 @@ export function subscribeToSimulation(simId, onChange) {
             table: "simulation_lobby_members",
             filter: `simulation_id=eq.${simId}`,
         }, onChange)
+        // Changes made between the first load and the live connection would be missed: reload once connected.
+        .on("system", {}, (message) => {
+            if (message.extension === "postgres_changes" && message.status === "ok") onChange();
+        })
         .subscribe();
 
     return () => supabase.removeChannel(channel);

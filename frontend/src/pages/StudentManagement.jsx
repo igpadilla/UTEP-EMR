@@ -9,7 +9,7 @@ export default function StudentManagement({ onNavigate, canManageAccounts = fals
     return <main className="student-management-main">
         <header className="student-management-header">
             <div>
-                <h2>Student Management</h2>
+                <h2>Student management</h2>
                 <p>View and manage student accounts.</p>
             </div>
         </header>

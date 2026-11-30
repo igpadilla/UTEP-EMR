@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import "../components/simulation/simulation.css";
 import { getMyCourseCases, getCourseAnnouncements } from "../services/instructorService.js";
 import { getMyActiveSimulations, getOpenLobbiesForCourse, getMyLobbyMembership, joinSimLobby, getMySimsForCourse, getMySimSummary, getMySimGradesForCourse } from "../services/simulationService.js";
 import StudentCases from "./StudentCases.jsx";
@@ -141,7 +142,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
             getCourseAnnouncements(course.id).catch(() => []),
         ])
             .then(([courseCases, courseAnnouncements]) => {
-                setCases((courseCases ?? []).filter(c => !c.sim_encounter));
+                setCases((courseCases ?? []).filter(c => !c.sim_encounter?.length));
                 setAnnouncements(courseAnnouncements ?? []);
             })
             .catch((err) => { console.error(err); setError("Failed to load cases."); })
@@ -151,7 +152,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
     useEffect(() => {
         if (!course?.id || loading || activeTab === "cases") return;
         getMyCourseCases(course.id)
-            .then((courseCases) => setCases((courseCases ?? []).filter(c => !c.sim_encounter)))
+            .then((courseCases) => setCases((courseCases ?? []).filter(c => !c.sim_encounter?.length)))
             .catch(() => {});
     }, [activeTab, course?.id]);
 
@@ -252,14 +253,10 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                             </button>
                             {tab.id === "simulations" && openLobbies.filter(s => dismissedPopups.has(s.id)).map(sim => (
                                 <button key={sim.id} type="button"
-                                    style={{ display: "flex", alignItems: "center", gap: "0.5rem",
-                                        width: "100%", padding: "0.4rem 1rem 0.4rem 1.5rem",
-                                        background: "#fefce8", border: "none", borderLeft: "3px solid #f59e0b",
-                                        cursor: "pointer", fontSize: "0.78rem", color: "#92400e", textAlign: "left" }}
+                                    className="sim-nav-alert"
                                     disabled={joiningLobby === sim.id}
                                     onClick={() => handleJoinLobby(sim.id)}>
-                                    <span style={{ width: 7, height: 7, borderRadius: "50%",
-                                        background: "#f59e0b", flexShrink: 0 }} />
+                                    <span className="sim-nav-alert-dot" />
                                     {joiningLobby === sim.id ? "Joining…" : "Lobby open — Join →"}
                                 </button>
                             ))}
@@ -273,35 +270,28 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                     {/* Lobby popup — one per undismissed open lobby */}
                     {openLobbies.filter(s => !dismissedPopups.has(s.id)).map(sim => (
                         <div key={sim.id}
-                            style={{ position: "fixed", inset: 0, zIndex: 1000,
-                                background: "rgba(0,0,0,0.35)", display: "flex",
-                                alignItems: "center", justifyContent: "center" }}
+                            className="sim-popup-overlay"
                             onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
-                            <div style={{ background: "#fff", borderRadius: "12px", padding: "2rem",
-                                boxShadow: "0 8px 32px rgba(0,0,0,0.18)", maxWidth: 420, width: "90%",
-                                display: "flex", flexDirection: "column", gap: "1rem" }}
+                            <div className="sim-popup"
                                 onClick={e => e.stopPropagation()}>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                                <div className="sim-popup-header">
                                     <div>
-                                        <p style={{ fontWeight: 700, fontSize: "1.1rem", margin: 0 }}>Lobby is open</p>
-                                        <p style={{ color: "var(--text-muted)", margin: "0.25rem 0 0", fontSize: "0.9rem" }}>{sim.title}</p>
+                                        <p className="sim-popup-title">Lobby is open</p>
+                                        <p className="sim-popup-subtitle">{sim.title}</p>
                                     </div>
                                     <button type="button" onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}
-                                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.2rem",
-                                            color: "var(--text-muted)", lineHeight: 1, padding: "0.1rem 0.3rem" }}>✕</button>
+                                        className="sim-modal-close">✕</button>
                                 </div>
-                                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                                <p className="sim-popup-text">
                                     Your instructor has opened the simulation lobby. Join now to get started.
                                 </p>
-                                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                                <div className="sim-popup-actions">
                                     <button type="button"
-                                        style={{ background: "none", border: "none", cursor: "pointer",
-                                            color: "var(--text-muted)", fontSize: "0.875rem", padding: "0.35rem 0.5rem" }}
+                                        className="sim-popup-dismiss"
                                         onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
                                         Dismiss
                                     </button>
-                                    <button type="button" className="primary-button"
-                                        style={{ padding: "0.45rem 1.1rem", fontSize: "0.875rem" }}
+                                    <button type="button" className="primary-button sim-action"
                                         disabled={joiningLobby === sim.id}
                                         onClick={() => handleJoinLobby(sim.id)}>
                                         {joiningLobby === sim.id ? "Joining…" : "Join lobby →"}
@@ -312,9 +302,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                     ))}
                     {activeSims.map(p => (
                         <div key={p.simulation_id}
-                            style={{ background: "#dcfce7", border: "1px solid #86efac", borderRadius: "8px",
-                                padding: "0.75rem 1.25rem", margin: "1rem 1.25rem 0",
-                                display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
+                            className="sim-active-banner">
                             <span style={{ fontWeight: 600, color: "#15803d" }}>
                                 Active simulation: {p.simulations?.title}
                             </span>
@@ -542,7 +530,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.2rem" }}>
                                                                     <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", padding: "0.1rem 0.45rem", borderRadius: "4px", background: "#ede9fe", color: "#7c3aed" }}>Simulation</span>
-                                                                    {p.round > 1 && <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", padding: "0.1rem 0.45rem", borderRadius: "4px", background: "#f1f5f9", color: "#475569" }}>Round {p.round}</span>}
+                                                                    {p.round > 1 && <span className="sim-round-tag">Round {p.round}</span>}
                                                                 </div>
                                                                 <div style={{ fontWeight: 600, fontSize: "0.9375rem", color: "var(--text)" }}>{sim?.title ?? "Simulation"}</div>
                                                                 <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.15rem" }}>

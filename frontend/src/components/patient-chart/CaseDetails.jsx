@@ -32,6 +32,33 @@ export default function CaseDetails({ patient, caseInfo }) {
                     {baseline.map(([key, value]) => <Detail key={key} label={key} value={String(value)} />)}
                 </dl>
             </article>
+            <article className="chart-card">
+                <h3>Instructions & expectations</h3>
+                <dl className="chart-details">
+                    <Detail label="Instructions" value={patient.student_instructions} />
+                    <Detail label="Expectations" value={patient.expectations_rubric} />
+                </dl>
+            </article>
+            <article className="chart-card">
+                <h3>Assignment</h3>
+                <dl className="chart-details">
+                    <Detail label="Status" value={STATUS_LABELS[info.encounter_status] ?? info.encounter_status} />
+                    <Detail label="Due date" value={info.due_date} />
+                    <Detail label="Assignment notes" value={info.assignment_notes} />
+                </dl>
+            </article>
+            <article className="chart-card">
+                <h3>Feedback & score</h3>
+                <dl className="chart-details">
+                    <Detail label="Score" value={info.score == null ? null : `${info.score} / ${info.max_score ?? 100} pts`} />
+                    <Detail label="Instructor feedback" value={info.instructor_feedback} />
+                </dl>
+                {annotations.length > 0 && <ul className="chart-case-annotations">
+                    {annotations.map((annotation, index) => <li key={index}>
+                        <strong>{annotation.section}:</strong> {annotation.comment}
+                    </li>)}
+                </ul>}
+            </article>
         </div>
     </section>;
 }

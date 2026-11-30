@@ -287,6 +287,10 @@ async function seed() {
       ];
 
       for (const p of nursPatients) {
+        const { data: existing, error: findErr } = await supabase.from('patients').select('id')
+          .eq('first_name', p.first_name).eq('last_name', p.last_name).limit(1);
+        if (findErr) { console.error(`Error checking patient ${p.first_name} ${p.last_name}:`, findErr.message); continue; }
+        if (existing.length > 0) { console.log(`NURS patient already exists: ${p.first_name} ${p.last_name}`); continue; }
         const { data: np, error: npErr } = await supabase.from('patients').insert([p]).select().single();
         if (npErr) console.error(`Error creating patient ${p.first_name} ${p.last_name}:`, npErr.message);
         else console.log(`NURS patient created: ${np.first_name} ${np.last_name} (${np.id})`);
@@ -471,6 +475,10 @@ async function seed() {
     ];
 
     for (const tmpl of nursTemplates) {
+      const { data: existing, error: findErr } = await supabase.from('patient_templates').select('id')
+        .eq('course_id', tmpl.course_id).eq('instructor_id', tmpl.instructor_id).eq('title', tmpl.title).limit(1);
+      if (findErr) { console.error(`Error checking template "${tmpl.title}":`, findErr.message); continue; }
+      if (existing.length > 0) { console.log(`NURS template already exists: "${tmpl.title}"`); continue; }
       const { data: t, error: tErr } = await supabase
         .from('patient_templates')
         .insert(tmpl)

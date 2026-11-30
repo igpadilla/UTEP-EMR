@@ -1,9 +1,12 @@
 -- Add discharge follow-up notes to simulation encounters.
 
 alter table public.simulation_encounters
-    add column discharge_notes text null;
+    add column if not exists discharge_notes text null;
 
--- Replace discharge_encounter to accept optional follow-up notes.
+-- Replace discharge_encounter to accept optional follow-up notes. The old (uuid) version must go:
+-- with both, a call that passes only the encounter id fails with "function is not unique".
+drop function if exists public.discharge_encounter(uuid);
+
 create or replace function public.discharge_encounter(
     p_encounter_id uuid,
     p_notes        text default null

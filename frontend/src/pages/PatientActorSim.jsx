@@ -1,47 +1,63 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase.js";
-import { getSimulation, getSimEncounters, updateScriptProgress, subscribeToSimulation } from "../services/simulationService.js";
+import {
+    getSimulation, getSimEncounters, getMySimRole, updateScriptProgress, subscribeToSimulation,
+} from "../services/simulationService.js";
+import RoleReveal, { ROLE_INFO } from "../components/simulation/RoleReveal.jsx";
 import SimEndedScreen from "../components/simulation/SimEndedScreen.jsx";
 
 export default function PatientActorSim({ simId, onNavigate }) {
     const [sim, setSim] = useState(null);
     const [encounters, setEncounters] = useState([]);
-    const [currentUserId, setCurrentUserId] = useState(null);
+    const [userId, setUserId] = useState(null);
+    const [role, setRole] = useState(null);
+    const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState({});
     const [error, setError] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [revealRole, setRevealRole] = useState(null);
+    const unsubRef = useRef(null);
+    const roundRef = useRef(null);
 
-    const loadData = useCallback(async () => {
-        const { data: { user } } = await supabase.auth.getUser();
-        setCurrentUserId(user?.id ?? null);
-        const [simData, encs] = await Promise.all([
-            getSimulation(simId),
-            getSimEncounters(simId),
-        ]);
-        setSim(simData);
-        // show only encounters this user is acting in
-        setEncounters(encs.filter(e => e.actor?.user_id === user?.id));
-    }, [simId]);
+    function navigateToRole(newRole) {
+        if (newRole === "front_desk") onNavigate("frontDeskSim", simId);
+        else if (newRole === "med") onNavigate("medSim", simId);
+    }
+
+    async function load() {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            const [simData, encData, myRole] = await Promise.all([
+                getSimulation(simId),
+                getSimEncounters(simId),
+                getMySimRole(simId),
+            ]);
+            setUserId(user?.id ?? null);
+            setSim(simData);
+            setEncounters(encData);
+            setRole(myRole);
+
+            // Round switched — show role reveal then navigate
+            if (roundRef.current !== null && simData.current_round !== roundRef.current) {
+                setRevealRole(myRole);
+            }
+            roundRef.current = simData.current_round;
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setLoading(false);
+        }
+    }
 
     useEffect(() => {
-        loadData().catch(e => setError(e.message)).finally(() => setLoading(false));
-        const unsub = subscribeToSimulation(simId, () => {
-            getSimEncounters(simId).then(encs => {
-                setEncounters(prev => {
-                    const uid = prev.length > 0 ? prev[0].actor?.user_id : null;
-                    return encs.filter(e => e.actor?.user_id === (uid ?? currentUserId));
-                });
-            }).catch(() => {});
-        });
-        return unsub;
-    }, [simId, loadData, currentUserId]);
+        load();
+        unsubRef.current = subscribeToSimulation(simId, load);
+        return () => unsubRef.current?.();
+    }, [simId]);
 
-    async function toggleCheck(encounterId, checkId, currentProgress) {
-        const checked = Array.isArray(currentProgress) ? currentProgress : [];
-        const next = checked.includes(checkId)
-            ? checked.filter(id => id !== checkId)
-            : [...checked, checkId];
-
+    async function toggleCheck(encounterId, checkId, progress) {
+        const next = progress.includes(checkId)
+            ? progress.filter(id => id !== checkId)
+            : [...progress, checkId];
         setSaving(s => ({ ...s, [encounterId]: true }));
         try {
             await updateScriptProgress(encounterId, next);
@@ -57,151 +73,114 @@ export default function PatientActorSim({ simId, onNavigate }) {
 
     if (loading) return <div className="emr-app"><main className="dashboard-main"><p className="form-message">Loading…</p></main></div>;
 
-    const isEnded = sim?.status === "ended";
-
-    if (isEnded) {
-        return <SimEndedScreen sim={sim} encounters={encounters} role="patient_actor" userId={currentUserId} onNavigate={onNavigate} simId={simId} />;
+    if (revealRole) {
+        return <RoleReveal role={revealRole} onDone={() => { setRevealRole(null); navigateToRole(revealRole); }} />;
     }
+
+    if (sim?.status === "ended") {
+        return <SimEndedScreen sim={sim} encounters={encounters} role={role ?? "patient_actor"} userId={userId} onNavigate={onNavigate} simId={simId} />;
+    }
+
+    // Actors see only their own patients. Legacy observers have none, so they see everyone in the round.
+    const visible = encounters.filter(e =>
+        e.round === sim?.current_round && (role === "observer" || e.actor?.user_id === userId));
 
     return (
         <div className="emr-app">
-            <main className="dashboard-main" style={{ maxWidth: "600px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.25rem" }}>
+            <main className="dashboard-main sim-actor-main">
+                <div className="sim-board-header">
                     <button type="button" className="back-button"
                         onClick={() => onNavigate("simulationLobby", simId)}>
                         ← Lobby
                     </button>
-                    <div>
-                        <p className="section-title">Active Simulation</p>
-                        <h2 style={{ margin: 0 }}>{sim?.title ?? "Simulation"}</h2>
+                    <div className="sim-board-role">
+                        <div className="sim-role-icon sim-role--patient_actor">
+                            <img src={ROLE_INFO.patient_actor.img} alt="" />
+                        </div>
+                        <div>
+                            <p className="section-title">Patient Actor</p>
+                            <h2>{sim?.title ?? "…"}</h2>
+                        </div>
                     </div>
                 </div>
 
                 {error && <p className="form-message form-message--error" role="alert">{error}</p>}
 
-                {isEnded && (
-                    <div style={{
-                        background: "#f1f5f9", border: "1px solid var(--border)",
-                        borderRadius: "8px", padding: "1rem", marginBottom: "1.5rem",
-                        color: "#64748b", fontWeight: 500, textAlign: "center",
-                    }}>
-                        This simulation has ended.
-                    </div>
-                )}
-
-                {encounters.length === 0 ? (
-                    <div style={{
-                        background: "#fff", border: "1px solid var(--border)", borderRadius: "12px",
-                        padding: "2rem", textAlign: "center", color: "var(--text-muted)",
-                    }}>
-                        <p>You have no patient encounters assigned in this simulation.</p>
-                        <button type="button" className="secondary-button" style={{ marginTop: "1rem" }}
-                            onClick={() => onNavigate("simulationLobby", simId)}>
-                            Back to lobby
-                        </button>
+                {visible.length === 0 ? (
+                    <div className="sim-empty">
+                        <p>You have no patient to play in this round.</p>
                     </div>
                 ) : (
-                    encounters.map((enc, idx) => {
-                        const script = enc.script ?? {};
-                        const checks = script.checks ?? [];
+                    visible.map((enc, idx) => {
+                        const pt = enc.patient_templates;
+                        // Encounter-level script (set per-sim by instructor) takes priority over template fallback
+                        const patientScript = enc.script?.narrative?.trim() || pt?.patient_script;
+                        const isMyEnc = enc.actor?.user_id === userId;
+                        const checks = isMyEnc ? enc.script?.checks ?? [] : [];
                         const progress = Array.isArray(enc.script_progress) ? enc.script_progress : [];
                         const doneCount = checks.filter(c => progress.includes(c.id)).length;
-                        const pt = enc.patient_templates;
 
                         return (
-                            <section key={enc.id} className="course-detail-section" style={{ marginBottom: "1.5rem" }}>
-                                {/* Header */}
-                                <div style={{ padding: "0.75rem 1.25rem", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <section key={enc.id} className="course-detail-section sim-actor-card">
+                                <div className="sim-section-header sim-actor-card-header">
                                     <div>
-                                        <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                                            {encounters.length > 1 ? `Patient ${idx + 1}` : "Your Patient"}
+                                        <p className="sim-label">
+                                            {visible.length > 1 ? `Patient ${idx + 1}` : isMyEnc ? "Your Patient" : "Patient"}
                                         </p>
-                                        <h3 style={{ margin: "0.1rem 0 0" }}>
-                                            {pt ? `${pt.first_name} ${pt.last_name}` : "—"}
-                                        </h3>
+                                        <h3>{pt ? `${pt.first_name} ${pt.last_name}` : "Patient"}</h3>
                                     </div>
-                                    {checks.length > 0 && (
-                                        <span style={{
-                                            fontSize: "0.8rem", fontWeight: 600, padding: "0.2rem 0.6rem",
-                                            borderRadius: "999px",
-                                            background: doneCount === checks.length ? "#dcfce7" : "#fef9c3",
-                                            color: doneCount === checks.length ? "#15803d" : "#854d0e",
-                                        }}>
-                                            {doneCount}/{checks.length} done
-                                        </span>
-                                    )}
+                                    <div className="sim-actor-badges">
+                                        {isMyEnc && <span className="sim-pill sim-pill--playing">You are playing this patient</span>}
+                                        {checks.length > 0 && (
+                                            <span className={`sim-pill ${doneCount === checks.length ? "sim-pill--done" : "sim-pill--open"}`}>
+                                                {doneCount}/{checks.length} done
+                                            </span>
+                                        )}
+                                    </div>
                                 </div>
 
-                                <div style={{ padding: "0.75rem 1.25rem" }}>
-                                    {/* Patient info */}
+                                <div className="sim-actor-card-body">
                                     {pt && (
-                                        <div style={{ marginBottom: "1rem", display: "flex", gap: "1.5rem", flexWrap: "wrap", fontSize: "0.875rem", color: "var(--text-muted)" }}>
-                                            {pt.age != null && <span>Age: <strong style={{ color: "var(--text)" }}>{pt.age}</strong></span>}
-                                            {pt.sex && <span>Sex: <strong style={{ color: "var(--text)" }}>{pt.sex}</strong></span>}
-                                            {pt.chief_complaint && <span>CC: <strong style={{ color: "var(--text)" }}>{pt.chief_complaint}</strong></span>}
-                                            <span>Arrival: <strong style={{ color: "var(--text)" }}>{enc.arrival_type?.replace(/_/g, " ")}</strong></span>
+                                        <div className="sim-facts">
+                                            {pt.age != null && <span>Age: <strong>{pt.age}</strong></span>}
+                                            {pt.sex && <span>Sex: <strong>{pt.sex}</strong></span>}
+                                            {pt.chief_complaint && <span>CC: <strong>{pt.chief_complaint}</strong></span>}
+                                            <span>Arrival: <strong>{enc.arrival_type?.replace(/_/g, " ")}</strong></span>
                                         </div>
                                     )}
 
-                                    {/* Narrative */}
-                                    {script.narrative?.trim() && (
-                                        <div style={{ marginBottom: "1rem" }}>
-                                            <p style={{ margin: "0 0 0.4rem", fontSize: "0.75rem", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Script</p>
-                                            <div style={{
-                                                background: "#f8fafc", border: "1px solid var(--border)",
-                                                borderRadius: "8px", padding: "0.875rem 1rem",
-                                                fontSize: "0.9rem", lineHeight: 1.6, whiteSpace: "pre-wrap",
-                                            }}>
-                                                {script.narrative}
-                                            </div>
+                                    {/* Patient script — what they say to front desk / med student */}
+                                    {patientScript ? (
+                                        <div>
+                                            <p className="sim-label">Patient Script</p>
+                                            <div className="sim-script">{patientScript}</div>
                                         </div>
+                                    ) : (
+                                        <p className="sim-no-script">No patient script provided.</p>
                                     )}
 
-                                    {/* Checklist */}
+                                    {/* Actor checklist — only for their assigned encounter */}
                                     {checks.length > 0 && (
                                         <div>
-                                            <p style={{ margin: "0 0 0.5rem", fontSize: "0.75rem", fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Checklist</p>
-                                            <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                                            <p className="sim-label">Checklist</p>
+                                            <div className="sim-checks">
                                                 {checks.map(check => {
                                                     const checked = progress.includes(check.id);
                                                     return (
-                                                        <label
-                                                            key={check.id}
-                                                            style={{
-                                                                display: "flex", alignItems: "center", gap: "0.75rem",
-                                                                padding: "0.6rem 0.75rem",
-                                                                borderRadius: "8px", cursor: isEnded ? "default" : "pointer",
-                                                                background: checked ? "#f0fdf4" : "#fff",
-                                                                border: `1px solid ${checked ? "#bbf7d0" : "var(--border)"}`,
-                                                                opacity: saving[enc.id] ? 0.6 : 1,
-                                                                transition: "background 0.15s, border-color 0.15s",
-                                                            }}
-                                                        >
+                                                        <label key={check.id}
+                                                            className={`sim-check ${checked ? "sim-check--done" : ""} ${saving[enc.id] ? "sim-check--saving" : ""}`}>
                                                             <input
                                                                 type="checkbox"
                                                                 checked={checked}
-                                                                disabled={isEnded || saving[enc.id]}
+                                                                disabled={saving[enc.id]}
                                                                 onChange={() => toggleCheck(enc.id, check.id, progress)}
-                                                                style={{ width: "1rem", height: "1rem", accentColor: "#16a34a", flexShrink: 0 }}
                                                             />
-                                                            <span style={{
-                                                                fontSize: "0.9rem",
-                                                                textDecoration: checked ? "line-through" : "none",
-                                                                color: checked ? "var(--text-muted)" : "var(--text)",
-                                                            }}>
-                                                                {check.text}
-                                                            </span>
+                                                            <span>{check.text}</span>
                                                         </label>
                                                     );
                                                 })}
                                             </div>
                                         </div>
-                                    )}
-
-                                    {!script.narrative?.trim() && checks.length === 0 && (
-                                        <p style={{ color: "var(--text-muted)", fontSize: "0.875rem", margin: 0 }}>
-                                            No script provided for this encounter.
-                                        </p>
                                     )}
                                 </div>
                             </section>

@@ -250,6 +250,7 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                                     <option value="">— unassigned —</option>
                                                     <option value="med">Med Student</option>
                                                     <option value="front_desk">Front Desk</option>
+                                                    <option value="patient_actor">Patient Actor</option>
                                                 </select>
                                             ) : badge ? (
                                                 <span style={{ ...badge, padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.75rem", fontWeight: 600, display: "inline-block" }}>

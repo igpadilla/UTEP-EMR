@@ -33,6 +33,7 @@ import SimulationList from "./SimulationList.jsx";
 import { getSimEvents } from "../services/simulationService.js";
 import BulkStudentImport from "../components/BulkStudentImport.jsx";
 import { enrollStudent } from "../services/students.js";
+import "../components/simulation/simulation.css";
 
 const DISCIPLINE_BANNERS = {
     pharmacy:                  "linear-gradient(135deg, #0369a1 0%, #0891b2 100%)",
@@ -567,12 +568,9 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                 </button>
                                 {tab.id === "simulations" && activeSims.filter(s => dismissedPopups.has(s.id)).map(sim => (
                                     <button key={sim.id} type="button"
-                                        style={{ display: "flex", alignItems: "center", gap: "0.5rem",
-                                            width: "100%", padding: "0.4rem 1rem 0.4rem 1.5rem",
-                                            background: "#fefce8", border: "none", borderLeft: "3px solid #f59e0b",
-                                            cursor: "pointer", fontSize: "0.78rem", color: "#92400e", textAlign: "left" }}
+                                        className="sim-nav-alert"
                                         onClick={() => onNavigate("simulationMonitor", sim.id, { courseId, courseName: course?.course_number })}>
-                                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f59e0b", flexShrink: 0 }} />
+                                        <span className="sim-nav-alert-dot" />
                                         Sim active — Monitor →
                                     </button>
                                 ))}
@@ -587,36 +585,29 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                     {/* Active sim popup — shown until dismissed, then collapses to sidenav sub-row */}
                     {courseSimulations.filter(s => s.status === "active" && !dismissedPopups.has(s.id)).map(sim => (
                         <div key={sim.id}
-                            style={{ position: "fixed", inset: 0, zIndex: 1000,
-                                background: "rgba(0,0,0,0.35)", display: "flex",
-                                alignItems: "center", justifyContent: "center" }}
+                            className="sim-popup-overlay"
                             onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
-                            <div style={{ background: "#fff", borderRadius: "12px", padding: "2rem",
-                                boxShadow: "0 8px 32px rgba(0,0,0,0.18)", maxWidth: 420, width: "90%",
-                                display: "flex", flexDirection: "column", gap: "1rem" }}
+                            <div className="sim-popup"
                                 onClick={e => e.stopPropagation()}>
-                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                                <div className="sim-popup-header">
                                     <div>
-                                        <p style={{ fontWeight: 700, fontSize: "1.1rem", margin: 0 }}>Simulation is live</p>
-                                        <p style={{ color: "var(--text-muted)", margin: "0.25rem 0 0", fontSize: "0.9rem" }}>{sim.title}</p>
+                                        <p className="sim-popup-title">Simulation is live</p>
+                                        <p className="sim-popup-subtitle">{sim.title}</p>
                                     </div>
                                     <button type="button"
                                         onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}
-                                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.2rem",
-                                            color: "var(--text-muted)", lineHeight: 1, padding: "0.1rem 0.3rem" }}>✕</button>
+                                        className="sim-modal-close">✕</button>
                                 </div>
-                                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                                <p className="sim-popup-text">
                                     Students are active. Open the monitor to track encounters in real time.
                                 </p>
-                                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                                <div className="sim-popup-actions">
                                     <button type="button"
-                                        style={{ background: "none", border: "none", cursor: "pointer",
-                                            color: "var(--text-muted)", fontSize: "0.875rem", padding: "0.35rem 0.5rem" }}
+                                        className="sim-popup-dismiss"
                                         onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
                                         Dismiss
                                     </button>
-                                    <button type="button" className="primary-button"
-                                        style={{ padding: "0.45rem 1.1rem", fontSize: "0.875rem" }}
+                                    <button type="button" className="primary-button sim-action"
                                         onClick={() => onNavigate("simulationMonitor", sim.id, { courseId, courseName: course?.course_number })}>
                                         Open monitor →
                                     </button>
@@ -1307,7 +1298,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                                     const fdFlags = participation?.rubric_scores?.fd_flags ?? [];
                                                     const hasFdFlags = fdFlags.some(f => f.wrong_patient || f.wrong_insurance);
                                                     return (
-                                                        <div key={`${sim.id}-${participation.round}`} style={{ border: hasFdFlags ? "1px solid #fca5a5" : "1px solid #e2e8f0", borderRadius: 8 }}>
+                                                        <div key={`${sim.id}-${participation.round}`} className={`sim-grade-card ${hasFdFlags ? "sim-grade-card--flagged" : ""}`}>
                                                             {/* Main row */}
                                                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "0.875rem 1rem", gap: "0.75rem" }}>
                                                                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -1316,15 +1307,18 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                                                         Round {participation.round} · {roleLabel}
                                                                         {sim.ended_at && ` · ${formatDate(sim.ended_at)}`}
                                                                     </div>
-                                                                    <div style={{ marginTop: "0.35rem", display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                                                                    <div className="sim-grade-badges">
                                                                         <span className="instructor-status-badge" style={graded
                                                                             ? { background: "#ecfdf5", color: "#047857" }
                                                                             : { background: "#fef3c7", color: "#b45309" }}>
                                                                             {graded ? "Graded" : "Pending Grade"}
                                                                         </span>
                                                                         {hasFdFlags && (
-                                                                            <span className="instructor-status-badge" style={{ background: "#fef2f2", color: "#b91c1c" }}>
-                                                                                ⚑ {fdFlags.filter(f => f.wrong_patient).length > 0 && "Wrong patient"}{fdFlags.filter(f => f.wrong_patient && f.wrong_insurance).length > 0 && " · "}{fdFlags.filter(f => f.wrong_insurance).length > 0 && "Wrong insurance"}
+                                                                            <span className="instructor-status-badge sim-flag-badge">
+                                                                                ⚑ {[
+                                                                                    fdFlags.some(f => f.wrong_patient) && "Wrong patient",
+                                                                                    fdFlags.some(f => f.wrong_insurance) && "Wrong insurance",
+                                                                                ].filter(Boolean).join(" · ")}
                                                                             </span>
                                                                         )}
                                                                     </div>
@@ -1743,11 +1737,11 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                         <div>
                                             <p className="case-modal-section-label">Check-in Review</p>
                                             {simGrade.loading ? (
-                                                <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Loading…</p>
+                                                <p className="sim-review-empty">Loading…</p>
                                             ) : !simGrade.fdEncounters?.length ? (
-                                                <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>No patients checked in by this student.</p>
+                                                <p className="sim-review-empty">No patients checked in by this student.</p>
                                             ) : (
-                                                <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden", fontSize: "0.85rem" }}>
+                                                <div className="sim-review-list">
                                                     {simGrade.fdEncounters.map((enc) => {
                                                         const pt = enc.patient_templates;
                                                         const recorded = INSURANCE_PLANS.find(p => p.id === enc.insurance_plan_id);
@@ -1760,40 +1754,40 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                                             [enc.id]: { ...prev[enc.id], [key]: val },
                                                         }));
                                                         return (
-                                                            <div key={enc.id} style={{ padding: "0.85rem 1rem", borderBottom: "1px solid var(--border)", background: hasFlag ? "#fff7ed" : "#fff" }}>
-                                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
+                                                            <div key={enc.id} className={`sim-review-item ${hasFlag ? "sim-review-item--flagged" : ""}`}>
+                                                                <div className="sim-review-head">
                                                                     <div>
                                                                         <strong>{pt ? `${pt.first_name} ${pt.last_name}` : "—"}</strong>
-                                                                        <div style={{ marginTop: "0.3rem", display: "flex", gap: "1rem", fontSize: "0.78rem" }}>
+                                                                        <div className="sim-review-plans">
                                                                             <span>
-                                                                                <span style={{ color: "var(--text-muted)" }}>Expected: </span>
-                                                                                <span style={{ fontWeight: 600 }}>{expected ? expected.name : <em style={{ fontWeight: 400, color: "var(--text-muted)" }}>Not set</em>}</span>
+                                                                                <span className="sim-review-plan-label">Expected: </span>
+                                                                                <span className="sim-review-plan">{expected ? expected.name : <em>Not set</em>}</span>
                                                                             </span>
                                                                             <span>
-                                                                                <span style={{ color: "var(--text-muted)" }}>Recorded: </span>
-                                                                                <span style={{ fontWeight: 600, color: mismatch ? "#b91c1c" : "inherit" }}>{recorded ? recorded.name : <em style={{ fontWeight: 400, color: "#b45309" }}>None</em>}</span>
+                                                                                <span className="sim-review-plan-label">Recorded: </span>
+                                                                                <span className={`sim-review-plan ${mismatch ? "sim-review-plan--mismatch" : ""}`}>{recorded ? recorded.name : <em className="sim-review-plan-missing">None</em>}</span>
                                                                             </span>
                                                                         </div>
                                                                     </div>
-                                                                    {hasFlag && <span style={{ fontSize: "0.72rem", fontWeight: 700, background: "#fef2f2", color: "#b91c1c", padding: "0.15rem 0.5rem", borderRadius: "999px" }}>⚑ Flagged</span>}
+                                                                    {hasFlag && <span className="sim-pill sim-pill--flag">⚑ Flagged</span>}
                                                                 </div>
-                                                                <div style={{ display: "flex", gap: "1.25rem", alignItems: "center", flexWrap: "wrap" }}>
-                                                                    <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem", cursor: "pointer" }}>
+                                                                <div className="sim-review-flags">
+                                                                    <label>
                                                                         <input type="checkbox" checked={!!flags.wrong_patient} onChange={e => setFlag("wrong_patient", e.target.checked)} />
                                                                         Wrong patient checked in
                                                                     </label>
-                                                                    <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem", cursor: "pointer" }}>
+                                                                    <label>
                                                                         <input type="checkbox" checked={!!flags.wrong_insurance} onChange={e => setFlag("wrong_insurance", e.target.checked)} />
                                                                         Wrong insurance recorded
                                                                     </label>
                                                                     {hasFlag && (
-                                                                        <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem" }}>
+                                                                        <label>
                                                                             Deduct
                                                                             <input
                                                                                 type="number" min={0} max={100} placeholder="0"
                                                                                 value={flags.deduction ?? ""}
                                                                                 onChange={e => setFlag("deduction", e.target.value === "" ? undefined : Number(e.target.value))}
-                                                                                style={{ width: 56, padding: "0.2rem 0.4rem", border: "1px solid var(--border)", borderRadius: 4, fontSize: "0.82rem" }}
+
                                                                             />
                                                                             pts
                                                                         </label>

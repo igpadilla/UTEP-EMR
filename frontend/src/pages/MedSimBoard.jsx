@@ -41,8 +41,7 @@ export default function MedSimBoard({ simId, onNavigate }) {
 
     function navigateToRole(role) {
         if (role === "front_desk") onNavigate("frontDeskSim", simId);
-        else if (role === "patient_actor") onNavigate("observerSim", simId);
-        else if (role === "observer") onNavigate("observerSim", simId);
+        else if (role === "patient_actor" || role === "observer") onNavigate("patientActorSim", simId);
     }
 
     useEffect(() => {
@@ -166,29 +165,15 @@ export default function MedSimBoard({ simId, onNavigate }) {
                         onClick={() => onNavigate("simulationLobby", simId)}>
                         ← Lobby
                     </button>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                        <div style={{
-                            width: "44px", height: "44px", borderRadius: "50%",
-                            background: ROLE_INFO.med.bg, display: "flex", alignItems: "center",
-                            justifyContent: "center", flexShrink: 0,
-                            boxShadow: `0 0 0 3px ${ROLE_INFO.med.color}33`,
-                            animation: "sim-role-land 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) both",
-                        }}>
-                            <img src={ROLE_INFO.med.img} alt="Med Student" style={{ width: "26px", height: "26px", objectFit: "contain" }} />
+                    <div className="sim-board-role">
+                        <div className="sim-role-icon sim-role-icon--land sim-role--med">
+                            <img src={ROLE_INFO.med.img} alt="Med Student" />
                         </div>
                         <div>
-                            <p className="section-title" style={{ margin: 0 }}>Med Board</p>
-                            <h2 style={{ margin: 0 }}>{sim?.title ?? "…"}</h2>
+                            <p className="section-title">Med Board</p>
+                            <h2>{sim?.title ?? "…"}</h2>
                         </div>
                     </div>
-                    <style>{`
-                        @keyframes sim-role-land {
-                            0%   { transform: translateX(42vw) translateY(38vh) scale(2.2); opacity: 1; }
-                            68%  { transform: translateX(0)    translateY(0)    scale(1);   opacity: 1; }
-                            78%  { opacity: 0.15; }
-                            100% { transform: scale(1); opacity: 1; }
-                        }
-                    `}</style>
                     {isEnded && (
                         <span style={{
                             marginLeft: "auto", background: "#f1f5f9", color: "#64748b",

@@ -1,0 +1,464 @@
+/* Simulation — styles shared by the sim boards, the role reveal and the end screen */
+
+/* Role colors */
+.sim-role--med { --role-color: #0ea5e9; --role-bg: #e0f2fe; }
+.sim-role--front_desk { --role-color: #7c3aed; --role-bg: #ede9fe; }
+.sim-role--patient_actor,
+.sim-role--observer { --role-color: #d97706; --role-bg: #fef3c7; }
+
+.sim-role-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--role-bg, #f1f5f9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--role-color, #64748b) 20%, transparent);
+}
+
+.sim-role-icon img { width: 26px; height: 26px; object-fit: contain; }
+.sim-role-icon--large { width: 56px; height: 56px; }
+.sim-role-icon--large img { width: 32px; height: 32px; }
+.sim-role-icon--land { animation: sim-role-land 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
+
+@keyframes sim-role-land {
+  0% { transform: translateX(42vw) translateY(38vh) scale(2.2); opacity: 1; }
+  68% { transform: translateX(0) translateY(0) scale(1); opacity: 1; }
+  78% { opacity: 0.15; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Board header */
+.sim-board-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.sim-board-role { display: flex; align-items: center; gap: 0.75rem; }
+.sim-board-role .section-title,
+.sim-board-role h2 { margin: 0; }
+
+/* Role reveal */
+.sim-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+}
+
+.sim-reveal-intro {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 1.25rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  animation: sim-fadein 0.5s ease forwards;
+}
+
+.sim-reveal-card { text-align: center; animation: sim-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+.sim-reveal-icon {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--role-bg, #f1f5f9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.5rem;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--role-color, #64748b) 40%, transparent);
+}
+
+.sim-reveal-icon img { width: 72px; height: 72px; object-fit: contain; }
+
+.sim-reveal-eyebrow {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.875rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin: 0 0 0.5rem;
+}
+
+.sim-reveal-card h1 {
+  color: #fff;
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin: 0 0 0.75rem;
+  letter-spacing: -0.02em;
+}
+
+.sim-reveal-desc { color: rgba(255, 255, 255, 0.6); font-size: 1rem; margin: 0 auto 2.5rem; max-width: 280px; }
+
+.sim-reveal-card button {
+  background: var(--role-color, #64748b);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 0.875rem 2.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  animation: sim-fadein 0.4s ease 0.2s both;
+}
+
+@keyframes sim-fadein {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sim-pop {
+  from { opacity: 0; transform: scale(0.7); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Small shared pieces */
+.sim-muted { color: var(--text-muted); font-size: 0.82rem; }
+.sim-progress-done { color: #15803d; font-size: 0.82rem; }
+.sim-progress-open { color: #854d0e; font-size: 0.82rem; }
+
+.sim-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.sim-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #f8fafc;
+  color: #64748b;
+  justify-self: start;
+}
+
+.sim-pill--mine { margin-left: 0.4rem; padding: 0.1rem 0.4rem; background: #dbeafe; color: #1d4ed8; }
+.sim-pill--playing { background: #ccfbf1; color: #0f766e; }
+.sim-pill--done { background: #dcfce7; color: #15803d; }
+.sim-pill--open { background: #fef9c3; color: #854d0e; }
+.sim-pill--flag { background: #fef2f2; color: #b91c1c; padding: 0.15rem 0.5rem; }
+
+.sim-status--discharged { background: #f0fdf4; color: #15803d; }
+.sim-status--med_complete { background: #dcfce7; color: #166534; }
+.sim-status--in_progress { background: #fef9c3; color: #854d0e; }
+.sim-status--checked_in { background: #eff6ff; color: #1d4ed8; }
+.sim-status--cancelled { background: #fef2f2; color: #b91c1c; }
+
+.sim-section-header { padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--border); }
+.sim-section-header h4 { margin: 0; }
+
+.sim-facts {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.sim-facts strong { color: var(--text); }
+
+.sim-script {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.1rem;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.sim-no-script { margin: 0; font-size: 0.875rem; color: var(--text-muted); font-style: italic; }
+
+.sim-empty {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.sim-checks { display: flex; flex-direction: column; gap: 0.4rem; }
+
+.sim-check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-size: 0.9rem;
+}
+
+label.sim-check { cursor: pointer; }
+.sim-check input { width: 1rem; height: 1rem; accent-color: #16a34a; flex-shrink: 0; }
+.sim-check--done { background: #f0fdf4; border-color: #bbf7d0; }
+.sim-check--done span:last-child { text-decoration: line-through; color: var(--text-muted); }
+label.sim-check--saving { cursor: wait; opacity: 0.6; }
+
+/* Patient actor screen */
+.dashboard-main.sim-actor-main { max-width: 720px; }
+.sim-actor-card { margin-bottom: 1.25rem; }
+.sim-actor-card-header { display: flex; justify-content: space-between; align-items: center; }
+.sim-actor-card-header .sim-label { margin: 0; }
+.sim-actor-card-header h3 { margin: 0.1rem 0 0; }
+.sim-actor-badges { display: flex; gap: 0.5rem; align-items: center; }
+.sim-actor-card-body { padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+
+/* End screen */
+.sim-ended-hero {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border-radius: 16px;
+  padding: 2.5rem 2rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  color: #fff;
+}
+
+.sim-ended-roles { display: flex; gap: 0.6rem; flex-shrink: 0; }
+.sim-ended-title { flex: 1; }
+
+.sim-ended-title p {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+}
+
+.sim-ended-title h2 { margin: 0 0 0.5rem; font-size: 1.5rem; }
+.sim-ended-times { display: flex; gap: 1.5rem; font-size: 0.85rem; opacity: 0.75; }
+
+.sim-ended-exit {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  border-radius: 8px;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sim-stats { display: flex; gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.sim-stat { border-radius: 10px; padding: 1rem 1.25rem; flex: 1 1 120px; background: var(--tone-bg); color: var(--tone-color); }
+.sim-stat-value { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.sim-stat-label { font-size: 0.78rem; font-weight: 600; margin-top: 0.25rem; }
+
+.sim-tone--blue { --tone-bg: #eff6ff; --tone-color: #1d4ed8; }
+.sim-tone--green { --tone-bg: #f0fdf4; --tone-color: #15803d; }
+.sim-tone--yellow { --tone-bg: #fef9c3; --tone-color: #854d0e; }
+.sim-tone--purple { --tone-bg: #f5f3ff; --tone-color: #7c3aed; }
+
+.sim-summary-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 90px 90px 90px;
+  padding: 0.75rem 1.25rem;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.sim-summary-row--actor { grid-template-columns: 1fr 100px 100px; }
+
+.sim-summary-head {
+  padding: 0.5rem 1.25rem;
+  background: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+
+.sim-summary-item { border-bottom: 1px solid var(--border); background: #fff; }
+.sim-summary-item--mine { background: #fafffe; }
+.sim-summary-complaint { display: block; font-size: 0.78rem; color: var(--text-muted); }
+.sim-summary-followup { padding: 0 1.25rem 0.75rem; font-size: 0.8rem; }
+
+/* Modals */
+.sim-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sim-modal {
+  background: #fff;
+  border-radius: 14px;
+  width: min(520px, 92vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
+}
+
+.sim-modal--wide { width: min(680px, 94vw); }
+
+.sim-modal-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.sim-modal-header h3 { margin: 0; font-size: 1.1rem; }
+.sim-modal-header .sim-label { margin: 0; }
+.sim-modal-subtitle { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-muted); }
+
+.sim-modal-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--text-muted);
+  padding: 0.1rem 0.3rem;
+}
+
+.sim-modal-body { padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; }
+.sim-modal-body--stacked { display: flex; flex-direction: column; gap: 1rem; }
+
+.sim-modal-footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.sim-modal-cancel {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 1rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.primary-button.sim-action { padding: 0.45rem 1.1rem; font-size: 0.875rem; }
+
+/* Course page: lobby / live-sim popup and its collapsed sidenav row */
+.sim-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sim-popup {
+  background: #fff;
+  border-radius: 12px;
+  padding: 2rem;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  max-width: 420px;
+  width: 90%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sim-popup-header { display: flex; justify-content: space-between; align-items: flex-start; }
+.sim-popup-title { font-weight: 700; font-size: 1.1rem; margin: 0; }
+.sim-popup-subtitle { color: var(--text-muted); margin: 0.25rem 0 0; font-size: 0.9rem; }
+.sim-popup-text { margin: 0; font-size: 0.9rem; color: var(--text-muted); }
+.sim-popup-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+
+.sim-popup-dismiss {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.sim-nav-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 1rem 0.4rem 1.5rem;
+  background: #fefce8;
+  border: none;
+  border-left: 3px solid #f59e0b;
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: #92400e;
+  text-align: left;
+}
+
+.sim-nav-alert-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; flex-shrink: 0; }
+
+.sim-active-banner {
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  padding: 0.75rem 1.25rem;
+  margin: 1rem 1.25rem 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sim-round-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+/* Gradebook: front desk check-in flags */
+.sim-grade-card { border: 1px solid #e2e8f0; border-radius: 8px; }
+.sim-grade-card--flagged { border-color: #fca5a5; }
+.sim-grade-badges { margin-top: 0.35rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.instructor-status-badge.sim-flag-badge { background: #fef2f2; color: #b91c1c; }
+.sim-review-empty { color: var(--text-muted); font-size: 0.875rem; }
+.sim-review-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 0.85rem; }
+.sim-review-item { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); background: #fff; }
+.sim-review-item--flagged { background: #fff7ed; }
+.sim-review-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; }
+.sim-review-plans { margin-top: 0.3rem; display: flex; gap: 1rem; font-size: 0.78rem; }
+.sim-review-plan-label { color: var(--text-muted); }
+.sim-review-plan { font-weight: 600; }
+.sim-review-plan--mismatch { color: #b91c1c; }
+.sim-review-plan em { font-weight: 400; color: var(--text-muted); }
+.sim-review-plan em.sim-review-plan-missing { color: #b45309; }
+.sim-review-flags { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+.sim-review-flags label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; }
+.sim-review-flags input[type="checkbox"] { cursor: pointer; }
+
+.sim-review-flags input[type="number"] {
+  width: 56px;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.82rem;
+}

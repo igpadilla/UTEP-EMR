@@ -1,10 +1,10 @@
 -- Adds insurance plan tracking to simulation encounters.
 
 alter table public.simulation_encounters
-    add column insurance_plan_id text null;
+    add column if not exists insurance_plan_id text null;
 
 -- Front desk or instructor can record the patient's insurance plan.
-create function public.set_encounter_insurance(
+create or replace function public.set_encounter_insurance(
     p_encounter_id uuid,
     p_plan_id      text
 )

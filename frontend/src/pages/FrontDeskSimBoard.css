@@ -1,0 +1,116 @@
+/* Front desk sim board — check-in, insurance and lookup styles */
+
+.fd-header-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+
+.fd-ended-tag {
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.fd-expected-row {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid transparent;
+}
+
+.fd-panel-sub { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--text-muted); }
+
+/* --plan-color / --plan-bg come from the insurance plan */
+.fd-plan {
+  background: var(--plan-bg);
+  border: 1px solid color-mix(in srgb, var(--plan-color) 27%, transparent);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.fd-plan-name { font-size: 0.8rem; font-weight: 600; color: var(--plan-color); }
+
+.fd-plan-type {
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--plan-color);
+  color: #fff;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+}
+
+.fd-plan-missing {
+  background: #fef9c3;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  font-size: 0.8rem;
+  color: #854d0e;
+}
+
+.fd-followup { resize: vertical; }
+.fd-hint { margin: 0.75rem 0 0; font-size: 0.78rem; color: var(--text-muted); }
+
+/* Patient lookup */
+.form-input.fd-lookup-input { margin-bottom: 1rem; }
+.fd-lookup-empty { color: var(--text-muted); font-size: 0.875rem; text-align: center; padding: 1rem 0; }
+
+.fd-lookup-result {
+  width: 100%;
+  text-align: left;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+}
+
+.fd-lookup-result strong { display: block; font-size: 0.9rem; }
+.fd-lookup-result span { font-size: 0.78rem; color: var(--text-muted); }
+
+.fd-section { margin-bottom: 1rem; }
+.fd-section-divided { border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 0.5rem; }
+
+.fd-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1.25rem; }
+.fd-fact { background: #f8fafc; border-radius: 8px; padding: 0.6rem 0.85rem; font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
+.fd-fact--full { grid-column: 1 / -1; }
+.fd-fact--emergency { background: #fff7ed; border: 1px solid #fed7aa; }
+.fd-fact--complaint { background: #eff6ff; border: 1px solid #bfdbfe; margin-bottom: 1.25rem; font-weight: 400; }
+
+.fd-fact-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
+}
+
+.fd-fact--emergency .fd-fact-label { color: #c2410c; }
+.fd-fact--complaint .fd-fact-label { color: #1d4ed8; }
+.fd-fact-extra { font-weight: 400; color: var(--text-muted); margin-left: 0.5rem; }
+
+.fd-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.fd-tag {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.fd-list { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; color: var(--text); }
+.fd-meds { display: flex; flex-direction: column; gap: 0.3rem; }
+.fd-med { font-size: 0.82rem; background: #f8fafc; border-radius: 6px; padding: 0.4rem 0.7rem; }
+.fd-med span { color: var(--text-muted); }

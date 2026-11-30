@@ -24,8 +24,6 @@ export default function SimulationLobby({ simId, onNavigate, isStaff = false }) 
     function handleJoin() {
         if (role === "front_desk") onNavigate("frontDeskSim", simId);
         else if (role === "med") onNavigate("medSim", simId);
-        else if (role === "observer") onNavigate("observerSim", simId);
-        else if (role === "patient_actor") onNavigate("observerSim", simId);
         else onNavigate("patientActorSim", simId);
     }
 

@@ -133,6 +133,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             sex: p.sex ?? "",
             phone_number: p.phone_number ?? "",
             email: p.email ?? "",
+            address: p.address ?? "",
             occupation: p.occupation ?? "",
             emergency_contact_name: p.emergency_contacts?.[0]?.name ?? "",
             emergency_contact_phone: p.emergency_contacts?.[0]?.phone ?? "",

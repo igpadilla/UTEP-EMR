@@ -1,0 +1,30 @@
+/* Simulation monitor — kanban cards and the patient detail modal */
+
+.monitor-card {
+  background: #fff;
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.monitor-card--clickable { cursor: pointer; }
+
+.sim-modal-header .monitor-detail-title { margin: 0.1rem 0 0; font-size: 1.15rem; }
+.monitor-detail-facts { margin-top: 0.3rem; gap: 1rem; font-size: 0.8rem; }
+.monitor-detail-staff { display: flex; gap: 0.75rem; flex-wrap: wrap; font-size: 0.8rem; }
+.monitor-staff-actor { color: #0369a1; }
+.monitor-staff-front-desk { color: #15803d; }
+.monitor-staff-med { color: #7c3aed; }
+
+.monitor-followup {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+}
+
+.monitor-followup .sim-label { color: #15803d; }
+.monitor-followup p:last-child { margin: 0; line-height: 1.5; }
