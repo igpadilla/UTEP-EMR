@@ -2,7 +2,9 @@ import { supabase } from "../supabase.js";
 import { logCaseAction, logRecordView, ACTION_TYPES } from "./auditService.js";
 import localCatalog from "../data/diagnosticsCatalog.json";
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL || "http://127.0.0.1:8000";
+// The optional FastAPI backend, only when configured. Without it the built-in catalog and lab ranges are used,
+// so the app never sends the user's session token to an address nobody set up (such as their own computer).
+const API_BASE = import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL || null;
 const BUCKET = "diagnostic-attachments";
 
 function formatRange(low, high) {
@@ -60,6 +62,7 @@ export function evaluateLabValuesLocal(testCode, values = []) {
 }
 
 async function fetchBackend(path, options = {}) {
+    if (!API_BASE) throw new Error("No backend configured");
     const { data } = await supabase.auth.getSession();
     const token = data?.session?.access_token;
     if (!token) throw new Error("No session token");
