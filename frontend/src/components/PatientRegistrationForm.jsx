@@ -164,7 +164,7 @@ export default function PatientRegistrationForm( {onPatientCreated}){
                         {activeTab === "medications" && (
                             <div>
                                 <label>Current Medications</label>
-                                <MedicationSelector value={medications} onChange={setMedications} />
+                                <MedicationSelector value={medications} onChange={setMedications} allergies={form.allergies} />
                             </div>
                         )}
                     </div>

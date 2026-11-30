@@ -18,7 +18,9 @@ export async function getVitals(owner) {
         .from("current_vital_sign_sets")
         .select("*")
         .match(ownerColumns(owner))
-        .order("measured_at", { ascending: false });
+        // "Measured at" is to the minute, so sets in the same minute go newest-saved first.
+        .order("measured_at", { ascending: false })
+        .order("recorded_at", { ascending: false });
 
     if (error) throw error;
     return data;

@@ -1,8 +1,9 @@
 import { supabase } from "../supabase.js";
 import { logCaseAction, logRecordView, ACTION_TYPES } from "./auditService.js";
 import localCatalog from "../data/diagnosticsCatalog.json";
+// Without a configured backend, the built-in catalog and lab ranges are used.
+import { fetchBackend } from "./backendApi.js";
 
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL || "http://127.0.0.1:8000";
 const BUCKET = "diagnostic-attachments";
 
 function formatRange(low, high) {
@@ -57,23 +58,6 @@ export function evaluateLabValuesLocal(testCode, values = []) {
         has_critical: hasCritical,
         analytes,
     };
-}
-
-async function fetchBackend(path, options = {}) {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (!token) throw new Error("No session token");
-
-    const response = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            ...(options.headers || {}),
-        },
-    });
-    if (!response.ok) throw new Error(`Backend error: ${response.status}`);
-    return response.json();
 }
 
 export async function getDiagnosticsCatalog({ category, q } = {}) {

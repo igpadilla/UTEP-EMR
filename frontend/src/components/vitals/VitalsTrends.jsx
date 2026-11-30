@@ -11,12 +11,13 @@ const CHARTS = [
 ];
 
 // Trends card. `columns` are the sets, oldest → newest, same order as the grid.
-export default function VitalsTrends({ columns, formatTime }) {
+// `showRanges` off hides the normal-range bands and High / Low / Critical flags.
+export default function VitalsTrends({ columns, formatTime, showRanges = true }) {
     return (
         <div className="vitals-card">
             <div className="vitals-card-header">
                 <h3>Trends</h3>
-                <span>Shaded band = normal range · BP drawn as diastolic–systolic bars</span>
+                <span>{showRanges ? "Shaded band = normal range · " : ""}BP drawn as diastolic–systolic bars</span>
             </div>
 
             <div className="vitals-lane vitals-lane-times">
@@ -26,15 +27,16 @@ export default function VitalsTrends({ columns, formatTime }) {
                 ))}
             </div>
 
-            <BloodPressureLane columns={columns} />
+            <BloodPressureLane columns={columns} showRanges={showRanges} />
             {CHARTS.map((chart) => (
-                <LineLane key={chart.field} chart={chart} columns={columns} />
+                <LineLane key={chart.field} chart={chart} columns={columns} showRanges={showRanges} />
             ))}
         </div>
     );
 }
 
-function LineLane({ chart, columns }) {
+function LineLane({ chart, columns, showRanges }) {
+    const flagOf = (value) => (showRanges ? getFlag(chart.field, value) : "");
     const values = columns.map((set) => set[chart.field]);
     const range = VITAL_RANGES[chart.field];
     const bandHigh = range.high ?? 100; // SpO₂ has no upper limit, 100% is the max
@@ -42,16 +44,16 @@ function LineLane({ chart, columns }) {
     const latest = lastValue(values);
 
     const points = values.map((value, i) =>
-        value === null ? null : { x: toX(i, columns.length), y: toY(value), flag: getFlag(chart.field, value) }
+        value === null ? null : { x: toX(i, columns.length), y: toY(value), flag: flagOf(value) }
     );
     const line = points.filter(Boolean).map((p) => `${p.x},${p.y}`).join(" ");
 
     return (
         <div className="vitals-lane">
-            <LaneLabel label={chart.label} unit={chart.unit} value={latest} flag={getFlag(chart.field, latest)} />
+            <LaneLabel label={chart.label} unit={chart.unit} value={latest} flag={flagOf(latest)} />
             <div className="vitals-chart" aria-hidden="true">
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                    <rect className="vitals-band" x="0" width="100" y={toY(bandHigh)} height={toY(range.low) - toY(bandHigh)} />
+                    {showRanges && <rect className="vitals-band" x="0" width="100" y={toY(bandHigh)} height={toY(range.low) - toY(bandHigh)} />}
                     <polyline points={line} vectorEffect="non-scaling-stroke" />
                 </svg>
                 {points.map((p, i) =>
@@ -62,7 +64,8 @@ function LineLane({ chart, columns }) {
     );
 }
 
-function BloodPressureLane({ columns }) {
+function BloodPressureLane({ columns, showRanges }) {
+    const flagOf = (set) => (showRanges ? getBloodPressureFlag(set.systolic_bp, set.diastolic_bp) : "");
     const sys = VITAL_RANGES.systolic_bp;
     const dia = VITAL_RANGES.diastolic_bp;
     const values = columns.flatMap((set) => [set.systolic_bp, set.diastolic_bp]);
@@ -75,16 +78,18 @@ function BloodPressureLane({ columns }) {
                 label="Blood pressure"
                 unit="mmHg"
                 value={latest ? `${latest.systolic_bp}/${latest.diastolic_bp ?? "—"}` : null}
-                flag={latest ? getBloodPressureFlag(latest.systolic_bp, latest.diastolic_bp) : ""}
+                flag={latest ? flagOf(latest) : ""}
             />
             <div className="vitals-chart" aria-hidden="true">
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                    <rect className="vitals-band" x="0" width="100" y={toY(sys.high)} height={toY(sys.low) - toY(sys.high)} />
-                    <rect className="vitals-band" x="0" width="100" y={toY(dia.high)} height={toY(dia.low) - toY(dia.high)} />
+                    {showRanges && <>
+                        <rect className="vitals-band" x="0" width="100" y={toY(sys.high)} height={toY(sys.low) - toY(sys.high)} />
+                        <rect className="vitals-band" x="0" width="100" y={toY(dia.high)} height={toY(dia.low) - toY(dia.high)} />
+                    </>}
                 </svg>
                 {columns.map((set, i) => {
                     if (set.systolic_bp === null || set.diastolic_bp === null) return null;
-                    const flag = getBloodPressureFlag(set.systolic_bp, set.diastolic_bp) || "normal";
+                    const flag = flagOf(set) || "normal";
                     const top = toY(set.systolic_bp);
                     return (
                         <span
