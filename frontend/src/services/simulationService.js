@@ -1,7 +1,7 @@
 import { supabase } from "../supabase.js";
 
 
-export async function createSimulation({ courseId, title, mode = "standard", endMode = "workflow", durationMinutes = null, simType = "assigned", lobbyTemplateIds = null }) {
+export async function createSimulation({ courseId, title, mode = "standard", endMode = "workflow", durationMinutes = null, simType = "assigned", lobbyTemplateIds = null, simFormat = "full" }) {
     const { data, error } = await supabase.rpc("create_simulation", {
         p_course_id: courseId,
         p_title: title,
@@ -10,6 +10,7 @@ export async function createSimulation({ courseId, title, mode = "standard", end
         p_duration_minutes: durationMinutes,
         p_sim_type: simType,
         p_lobby_template_ids: lobbyTemplateIds,
+        p_sim_format: simFormat,
     });
     if (error) throw error;
     return data; // uuid of new simulation
@@ -167,8 +168,7 @@ export async function getMySimSummary(simId) {
     };
 }
 
-// Returns the calling student's participation rows (with grade data) for all sims in a course.
-// Deduplicates by simulation_id — takes round 1 row (grade is written to all rounds).
+// Returns all participation rows (one per round) with grade data for a student in a course.
 export async function getMySimGradesForCourse(courseId) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
@@ -182,13 +182,7 @@ export async function getMySimGradesForCourse(courseId) {
         .eq("simulations.course_id", courseId)
         .order("round", { ascending: true });
     if (error) return [];
-    // One entry per simulation (round 1 carries the grade)
-    const seen = new Set();
-    return (data || []).filter(p => {
-        if (seen.has(p.simulation_id)) return false;
-        seen.add(p.simulation_id);
-        return true;
-    });
+    return data || [];
 }
 
 // Returns lobby-status simulations for a course that the student can join.
@@ -298,7 +292,7 @@ export async function getSimEncounters(simId) {
             id, simulation_id, template_id, status, arrival_type, scheduled_time,
             assigned_med_id, med_owner_id, assigned_case_id, round,
             arrived_at, checked_in_at, med_started_at, med_completed_at,
-            discharged_at, checked_in_by, script, script_progress,
+            discharged_at, checked_in_by, discharge_notes, insurance_plan_id, script, script_progress,
             actor:profiles!patient_actor_id ( user_id, first_name, last_name ),
             med_student:profiles!assigned_med_id ( user_id, first_name, last_name ),
             front_desk:profiles!checked_in_by ( user_id, first_name, last_name )
@@ -310,8 +304,19 @@ export async function getSimEncounters(simId) {
     return (data || []).map((e) => withPatient(e, patients));
 }
 
-export async function dischargeEncounter(encounterId) {
-    const { error } = await supabase.rpc("discharge_encounter", { p_encounter_id: encounterId });
+export async function dischargeEncounter(encounterId, notes = null) {
+    const { error } = await supabase.rpc("discharge_encounter", {
+        p_encounter_id: encounterId,
+        p_notes: notes || null,
+    });
+    if (error) throw error;
+}
+
+export async function setEncounterInsurance(encounterId, planId) {
+    const { error } = await supabase.rpc("set_encounter_insurance", {
+        p_encounter_id: encounterId,
+        p_plan_id: planId ?? null,
+    });
     if (error) throw error;
 }
 

@@ -9,6 +9,7 @@ import {
     subscribeToSimulation,
 } from "../services/simulationService.js";
 import RoleReveal, { ROLE_INFO } from "../components/simulation/RoleReveal.jsx";
+import SimEndedScreen from "../components/simulation/SimEndedScreen.jsx";
 
 function patientName(enc) {
     const t = enc.patient_templates;
@@ -40,8 +41,8 @@ export default function MedSimBoard({ simId, onNavigate }) {
 
     function navigateToRole(role) {
         if (role === "front_desk") onNavigate("frontDeskSim", simId);
-        else if (role === "patient_actor") onNavigate("patientActorSim", simId);
-        else if (role === "observer") onNavigate("simulationMonitor", simId);
+        else if (role === "patient_actor") onNavigate("observerSim", simId);
+        else if (role === "observer") onNavigate("observerSim", simId);
     }
 
     useEffect(() => {
@@ -151,6 +152,10 @@ export default function MedSimBoard({ simId, onNavigate }) {
 
     if (revealRole) {
         return <RoleReveal role={revealRole} onDone={() => { setRevealRole(null); navigateToRole(revealRole); }} />;
+    }
+
+    if (isEnded) {
+        return <SimEndedScreen sim={sim} encounters={encounters} role="med" userId={userId} onNavigate={onNavigate} simId={simId} />;
     }
 
     return (

@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "../supabase.js";
 import { getSimulation, getSimEncounters, updateScriptProgress, subscribeToSimulation } from "../services/simulationService.js";
+import SimEndedScreen from "../components/simulation/SimEndedScreen.jsx";
 
 export default function PatientActorSim({ simId, onNavigate }) {
     const [sim, setSim] = useState(null);
@@ -57,6 +58,10 @@ export default function PatientActorSim({ simId, onNavigate }) {
     if (loading) return <div className="emr-app"><main className="dashboard-main"><p className="form-message">Loading…</p></main></div>;
 
     const isEnded = sim?.status === "ended";
+
+    if (isEnded) {
+        return <SimEndedScreen sim={sim} encounters={encounters} role="patient_actor" userId={currentUserId} onNavigate={onNavigate} simId={simId} />;
+    }
 
     return (
         <div className="emr-app">

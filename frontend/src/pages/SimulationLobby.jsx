@@ -5,7 +5,7 @@ const ROLE_INFO = {
     front_desk:    { label: "Front Desk",    desc: "Find and check in patients. Use the front desk board to manage arrivals." },
     med:           { label: "Med Student",   desc: "Wait for your assigned patient to be checked in, then open their case." },
     patient_actor: { label: "Patient Actor", desc: "Walk up to the front desk and play your assigned patient." },
-    observer:      { label: "Observer",      desc: "Watch the simulation in progress from the monitor view." },
+    observer:      { label: "Patient Actor", desc: "Walk up to the front desk and play your assigned patient." },
 };
 
 export default function SimulationLobby({ simId, onNavigate, isStaff = false }) {
@@ -24,7 +24,8 @@ export default function SimulationLobby({ simId, onNavigate, isStaff = false }) 
     function handleJoin() {
         if (role === "front_desk") onNavigate("frontDeskSim", simId);
         else if (role === "med") onNavigate("medSim", simId);
-        else if (role === "observer") onNavigate("simulationMonitor", simId);
+        else if (role === "observer") onNavigate("observerSim", simId);
+        else if (role === "patient_actor") onNavigate("observerSim", simId);
         else onNavigate("patientActorSim", simId);
     }
 

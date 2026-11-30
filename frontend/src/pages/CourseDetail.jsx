@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import INSURANCE_PLANS from "../data/insurance_plans.json";
 import { supabase } from "../supabase.js";
 
 import {
@@ -103,11 +104,13 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
 
     // Simulations
     const [courseSimulations, setCourseSimulations] = useState([]);
+    const [dismissedPopups, setDismissedPopups] = useState(new Set());
 
     // Sim grading modal
-    const [simGrade, setSimGrade] = useState(null); // { sim, student, events, loading }
+    const [simGrade, setSimGrade] = useState(null); // { sim, student, events, fdEncounters, loading }
     const [simGradeFeedback, setSimGradeFeedback] = useState("");
     const [simGradeScore, setSimGradeScore] = useState("");
+    const [simGradeFlags, setSimGradeFlags] = useState({}); // { [enc_id]: { wrong_patient, wrong_insurance, deduction } }
     const [simGradeSubmitting, setSimGradeSubmitting] = useState(false);
     const [simGradeError, setSimGradeError] = useState("");
 
@@ -357,9 +360,13 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
         setSimGradeSubmitting(true);
         setSimGradeError("");
         try {
-            const updated = await gradeSimParticipant(simGrade.sim.id, simGrade.student.user_id, {
+            const fd_flags = Object.entries(simGradeFlags)
+                .filter(([, f]) => f.wrong_patient || f.wrong_insurance)
+                .map(([enc_id, f]) => ({ enc_id, ...f }));
+            const updated = await gradeSimParticipant(simGrade.sim.id, simGrade.student.user_id, simGrade.participation.round, {
                 score: simGradeScore,
                 feedback: simGradeFeedback,
+                fd_flags: fd_flags.length > 0 ? fd_flags : undefined,
             });
             // Update local courseSimulations state so the card reflects the new grade
             setCourseSimulations((prev) => prev.map((s) => {
@@ -367,7 +374,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                 return {
                     ...s,
                     simulation_participants: s.simulation_participants.map((p) =>
-                        p.user_id === simGrade.student.user_id ? { ...p, ...updated } : p
+                        p.user_id === simGrade.student.user_id && p.round === simGrade.participation.round ? { ...p, ...updated } : p
                     ),
                 };
             }));
@@ -378,13 +385,16 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
         setSimGradeSubmitting(false);
     }
 
-    async function openSimGrade(sim, student) {
-        const participation = sim.simulation_participants?.find(p => p.user_id === student.user_id);
-        setSimGrade({ sim, student, participation, events: null, assignedCase: null, loading: true });
+    async function openSimGrade(sim, student, participation) {
+        setSimGrade({ sim, student, participation, events: null, fdEncounters: null, assignedCase: null, loading: true });
         setSimGradeFeedback(participation?.instructor_feedback ?? "");
         setSimGradeScore(participation?.rubric_scores?.score != null ? String(participation.rubric_scores.score) : "");
+        // init flags from saved rubric_scores
+        const savedFlags = {};
+        (participation?.rubric_scores?.fd_flags ?? []).forEach(f => { savedFlags[f.enc_id] = f; });
+        setSimGradeFlags(savedFlags);
         try {
-            const [all, encounterRow] = await Promise.all([
+            const [all, encounterRow, fdRows] = await Promise.all([
                 getSimEvents(sim.id),
                 participation?.sim_role === "med"
                     ? supabase
@@ -394,6 +404,14 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                         .eq("assigned_med_id", student.user_id)
                         .maybeSingle()
                         .then(({ data }) => data)
+                    : Promise.resolve(null),
+                participation?.sim_role === "front_desk"
+                    ? supabase
+                        .from("simulation_encounters")
+                        .select("id, status, insurance_plan_id, template_id, patient_templates:patient_templates!template_id(first_name, last_name, expected_insurance_plan_id)")
+                        .eq("simulation_id", sim.id)
+                        .eq("checked_in_by", student.user_id)
+                        .then(({ data }) => data ?? [])
                     : Promise.resolve(null),
             ]);
             const studentEvents = all.filter(e => e.actor_id === student.user_id);
@@ -408,7 +426,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                 assignedCase = caseData ?? null;
             }
 
-            setSimGrade({ sim, student, participation, events: studentEvents, assignedCase, loading: false });
+            setSimGrade({ sim, student, participation, events: studentEvents, fdEncounters: fdRows, assignedCase, loading: false });
         } catch (e) {
             setSimGrade(prev => ({ ...prev, loading: false, error: e.message }));
         }
@@ -495,42 +513,97 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                     <div className="course-sidenav-divider" />
 
                     {/* Tab links */}
-                    {TABS.filter((tab) => tab.id !== "cases" || isOwner).map((tab) => (
-                        <button
-                        
-                            key={tab.id}
-                            className={`course-sidenav-item ${activeTab === tab.id ? "active" : ""} ${tab.disabled ? "course-sidenav-item-disabled" : ""}`}
-                            type="button"
-                            disabled={tab.disabled}
-                            title={tab.disabled ? "Coming soon" : undefined}
-                            onClick={() => {
-                                if (tab.disabled) return;
-                                setActiveTab(tab.id);
-                                setBuilderState(null);
-                                setAssignState(null);
-                            }}
-                        >
-                            {tab.label}
-                            {tab.id === "cases" && uniqueCaseGroups > 0 && (
-                                <span className="course-sidenav-badge">{uniqueCaseGroups}</span>
-                            )}
-                            {tab.id === "roster" && students.length > 0 && (
-                                <span className="course-sidenav-badge">{students.length}</span>
-                            )}
-                            {tab.id === "gradebook" && cases.some((c) => c.encounter_status === "pending review") && (
-                                <span className="course-sidenav-badge" style={{ background: "#b45309", color: "#fff" }}>
-                                    {cases.filter((c) => c.encounter_status === "pending review").length}
-                                </span>
-                            )}
-                            {tab.id === "simulations" && courseSimulations.length > 0 && (
-                                <span className="course-sidenav-badge">{courseSimulations.length}</span>
-                            )}
-                        </button>
-                    ))}
+                    {TABS.filter((tab) => tab.id !== "cases" || isOwner).map((tab) => {
+                        const activeSims = courseSimulations.filter(s => s.status === "active");
+                        return (
+                            <React.Fragment key={tab.id}>
+                                <button
+                                    className={`course-sidenav-item ${activeTab === tab.id ? "active" : ""} ${tab.disabled ? "course-sidenav-item-disabled" : ""}`}
+                                    type="button"
+                                    disabled={tab.disabled}
+                                    title={tab.disabled ? "Coming soon" : undefined}
+                                    onClick={() => {
+                                        if (tab.disabled) return;
+                                        setActiveTab(tab.id);
+                                        setBuilderState(null);
+                                        setAssignState(null);
+                                    }}
+                                >
+                                    {tab.label}
+                                    {tab.id === "cases" && uniqueCaseGroups > 0 && (
+                                        <span className="course-sidenav-badge">{uniqueCaseGroups}</span>
+                                    )}
+                                    {tab.id === "roster" && students.length > 0 && (
+                                        <span className="course-sidenav-badge">{students.length}</span>
+                                    )}
+                                    {tab.id === "gradebook" && cases.some((c) => c.encounter_status === "pending review") && (
+                                        <span className="course-sidenav-badge" style={{ background: "#b45309", color: "#fff" }}>
+                                            {cases.filter((c) => c.encounter_status === "pending review").length}
+                                        </span>
+                                    )}
+                                    {tab.id === "simulations" && courseSimulations.length > 0 && (
+                                        <span className="course-sidenav-badge">{courseSimulations.length}</span>
+                                    )}
+                                </button>
+                                {tab.id === "simulations" && activeSims.filter(s => dismissedPopups.has(s.id)).map(sim => (
+                                    <button key={sim.id} type="button"
+                                        style={{ display: "flex", alignItems: "center", gap: "0.5rem",
+                                            width: "100%", padding: "0.4rem 1rem 0.4rem 1.5rem",
+                                            background: "#fefce8", border: "none", borderLeft: "3px solid #f59e0b",
+                                            cursor: "pointer", fontSize: "0.78rem", color: "#92400e", textAlign: "left" }}
+                                        onClick={() => onNavigate("simulationMonitor", sim.id, { courseId, courseName: course?.course_number })}>
+                                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f59e0b", flexShrink: 0 }} />
+                                        Sim active — Monitor →
+                                    </button>
+                                ))}
+                            </React.Fragment>
+                        );
+                    })}
                 </nav>
 
                 {/* ----------- Tab Content ---------------------- */}
                 <div className="course-tab-content">
+
+                    {/* Active sim popup — shown until dismissed, then collapses to sidenav sub-row */}
+                    {courseSimulations.filter(s => s.status === "active" && !dismissedPopups.has(s.id)).map(sim => (
+                        <div key={sim.id}
+                            style={{ position: "fixed", inset: 0, zIndex: 1000,
+                                background: "rgba(0,0,0,0.35)", display: "flex",
+                                alignItems: "center", justifyContent: "center" }}
+                            onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
+                            <div style={{ background: "#fff", borderRadius: "12px", padding: "2rem",
+                                boxShadow: "0 8px 32px rgba(0,0,0,0.18)", maxWidth: 420, width: "90%",
+                                display: "flex", flexDirection: "column", gap: "1rem" }}
+                                onClick={e => e.stopPropagation()}>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                                    <div>
+                                        <p style={{ fontWeight: 700, fontSize: "1.1rem", margin: 0 }}>Simulation is live</p>
+                                        <p style={{ color: "var(--text-muted)", margin: "0.25rem 0 0", fontSize: "0.9rem" }}>{sim.title}</p>
+                                    </div>
+                                    <button type="button"
+                                        onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}
+                                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.2rem",
+                                            color: "var(--text-muted)", lineHeight: 1, padding: "0.1rem 0.3rem" }}>✕</button>
+                                </div>
+                                <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                                    Students are active. Open the monitor to track encounters in real time.
+                                </p>
+                                <div style={{ display: "flex", gap: "0.75rem", justifyContent: "flex-end" }}>
+                                    <button type="button"
+                                        style={{ background: "none", border: "none", cursor: "pointer",
+                                            color: "var(--text-muted)", fontSize: "0.875rem", padding: "0.35rem 0.5rem" }}
+                                        onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
+                                        Dismiss
+                                    </button>
+                                    <button type="button" className="primary-button"
+                                        style={{ padding: "0.45rem 1.1rem", fontSize: "0.875rem" }}
+                                        onClick={() => onNavigate("simulationMonitor", sim.id, { courseId, courseName: course?.course_number })}>
+                                        Open monitor →
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
 
                     {/* ── HOME ── */}
                     {activeTab === "home" && (() => {
@@ -1175,60 +1248,71 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                         front_desk:    "Front Desk",
                                         med:           "Med Student",
                                         patient_actor: "Patient Actor",
-                                        observer:      "Observer",
+                                        observer:      "Patient Actor",
                                     };
                                     return (
                                         <>
                                             <p style={{ margin: "0.5rem 0 0.5rem", fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)" }}>Simulations</p>
-                                            {studentSims.map((sim) => {
-                                                const participation = sim.simulation_participants?.find(p => p.user_id === gradebookStudent.user_id);
-                                                const roleLabel = SIM_ROLE_LABEL[participation?.sim_role] ?? participation?.sim_role ?? "Participant";
-                                                const graded = !!participation?.reviewed_at;
-                                                const score = participation?.rubric_scores?.score;
-                                                return (
-                                                    <div key={sim.id} style={{ border: "1px solid #e2e8f0", borderRadius: 8 }}>
-                                                        {/* Main row */}
-                                                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "0.875rem 1rem", gap: "0.75rem" }}>
-                                                            <div style={{ flex: 1, minWidth: 0 }}>
-                                                                <div style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--text)" }}>{sim.title}</div>
-                                                                <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.1rem" }}>
-                                                                    Role: {roleLabel}
-                                                                    {sim.ended_at && ` · ${formatDate(sim.ended_at)}`}
-                                                                </div>
-                                                                <div style={{ marginTop: "0.35rem" }}>
-                                                                    <span className="instructor-status-badge" style={graded
-                                                                        ? { background: "#ecfdf5", color: "#047857" }
-                                                                        : { background: "#fef3c7", color: "#b45309" }}>
-                                                                        {graded ? "Graded" : "Pending Grade"}
-                                                                    </span>
-                                                                </div>
-                                                            </div>
-                                                            {graded && score != null && (
-                                                                <div style={{ flexShrink: 0, textAlign: "right" }}>
-                                                                    <div style={{ fontSize: "1.4rem", fontWeight: 700, lineHeight: 1 }}>
-                                                                        {score}<span style={{ fontSize: "0.9rem", fontWeight: 400, color: "var(--text-muted)" }}>/100</span>
+                                            {studentSims.flatMap((sim) => {
+                                                const participations = (sim.simulation_participants ?? [])
+                                                    .filter(p => p.user_id === gradebookStudent.user_id)
+                                                    .sort((a, b) => a.round - b.round);
+                                                return participations.map((participation) => {
+                                                    const roleLabel = SIM_ROLE_LABEL[participation?.sim_role] ?? participation?.sim_role ?? "Participant";
+                                                    const graded = !!participation?.reviewed_at;
+                                                    const score = participation?.rubric_scores?.score;
+                                                    const fdFlags = participation?.rubric_scores?.fd_flags ?? [];
+                                                    const hasFdFlags = fdFlags.some(f => f.wrong_patient || f.wrong_insurance);
+                                                    return (
+                                                        <div key={`${sim.id}-${participation.round}`} style={{ border: hasFdFlags ? "1px solid #fca5a5" : "1px solid #e2e8f0", borderRadius: 8 }}>
+                                                            {/* Main row */}
+                                                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "0.875rem 1rem", gap: "0.75rem" }}>
+                                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                                    <div style={{ fontWeight: 600, fontSize: "0.9rem", color: "var(--text)" }}>{sim.title}</div>
+                                                                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "0.1rem" }}>
+                                                                        Round {participation.round} · {roleLabel}
+                                                                        {sim.ended_at && ` · ${formatDate(sim.ended_at)}`}
                                                                     </div>
-                                                                    <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{score}%</div>
+                                                                    <div style={{ marginTop: "0.35rem", display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                                                                        <span className="instructor-status-badge" style={graded
+                                                                            ? { background: "#ecfdf5", color: "#047857" }
+                                                                            : { background: "#fef3c7", color: "#b45309" }}>
+                                                                            {graded ? "Graded" : "Pending Grade"}
+                                                                        </span>
+                                                                        {hasFdFlags && (
+                                                                            <span className="instructor-status-badge" style={{ background: "#fef2f2", color: "#b91c1c" }}>
+                                                                                ⚑ {fdFlags.filter(f => f.wrong_patient).length > 0 && "Wrong patient"}{fdFlags.filter(f => f.wrong_patient && f.wrong_insurance).length > 0 && " · "}{fdFlags.filter(f => f.wrong_insurance).length > 0 && "Wrong insurance"}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
                                                                 </div>
-                                                            )}
-                                                        </div>
+                                                                {graded && score != null && (
+                                                                    <div style={{ flexShrink: 0, textAlign: "right" }}>
+                                                                        <div style={{ fontSize: "1.4rem", fontWeight: 700, lineHeight: 1 }}>
+                                                                            {score}<span style={{ fontSize: "0.9rem", fontWeight: 400, color: "var(--text-muted)" }}>/100</span>
+                                                                        </div>
+                                                                        <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{score}%</div>
+                                                                    </div>
+                                                                )}
+                                                            </div>
 
-                                                        {/* Footer: feedback + grade button */}
-                                                        <div style={{ borderTop: "1px solid #e2e8f0", padding: "0.65rem 1rem", background: "#f8fafc", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem" }}>
-                                                            <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                                                {graded && participation?.instructor_feedback ? participation.instructor_feedback : (graded ? "No feedback recorded." : "Not graded yet")}
-                                                            </span>
-                                                            <button
-                                                                type="button"
-                                                                className="instructor-action-btn instructor-action-edit"
-                                                                style={{ flexShrink: 0 }}
-                                                                onClick={(e) => { e.stopPropagation(); setGradebookStudent(null); openSimGrade(sim, gradebookStudent); }}
-                                                            >
-                                                                {graded ? "Edit Grade" : "Grade"}
-                                                            </button>
+                                                            {/* Footer: feedback + grade button */}
+                                                            <div style={{ borderTop: "1px solid #e2e8f0", padding: "0.65rem 1rem", background: "#f8fafc", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem" }}>
+                                                                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                                                    {graded && participation?.instructor_feedback ? participation.instructor_feedback : (graded ? "No feedback recorded." : "Not graded yet")}
+                                                                </span>
+                                                                <button
+                                                                    type="button"
+                                                                    className="instructor-action-btn instructor-action-edit"
+                                                                    style={{ flexShrink: 0 }}
+                                                                    onClick={(e) => { e.stopPropagation(); setGradebookStudent(null); openSimGrade(sim, gradebookStudent, participation); }}
+                                                                >
+                                                                    {graded ? "Edit Grade" : "Grade"}
+                                                                </button>
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                );
+                                                    );
+                                                });
                                             })}
                                         </>
                                     );
@@ -1611,6 +1695,74 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                             ) : (
                                 /* Single-column for non-med roles */
                                 <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+                                    {/* Front desk: check-in review + flags */}
+                                    {simGrade.participation?.sim_role === "front_desk" && (
+                                        <div>
+                                            <p className="case-modal-section-label">Check-in Review</p>
+                                            {simGrade.loading ? (
+                                                <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Loading…</p>
+                                            ) : !simGrade.fdEncounters?.length ? (
+                                                <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>No patients checked in by this student.</p>
+                                            ) : (
+                                                <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden", fontSize: "0.85rem" }}>
+                                                    {simGrade.fdEncounters.map((enc) => {
+                                                        const pt = enc.patient_templates;
+                                                        const recorded = INSURANCE_PLANS.find(p => p.id === enc.insurance_plan_id);
+                                                        const expected = INSURANCE_PLANS.find(p => p.id === pt?.expected_insurance_plan_id);
+                                                        const mismatch = expected && enc.insurance_plan_id !== pt?.expected_insurance_plan_id;
+                                                        const flags = simGradeFlags[enc.id] ?? {};
+                                                        const hasFlag = flags.wrong_patient || flags.wrong_insurance;
+                                                        const setFlag = (key, val) => setSimGradeFlags(prev => ({
+                                                            ...prev,
+                                                            [enc.id]: { ...prev[enc.id], [key]: val },
+                                                        }));
+                                                        return (
+                                                            <div key={enc.id} style={{ padding: "0.85rem 1rem", borderBottom: "1px solid var(--border)", background: hasFlag ? "#fff7ed" : "#fff" }}>
+                                                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
+                                                                    <div>
+                                                                        <strong>{pt ? `${pt.first_name} ${pt.last_name}` : "—"}</strong>
+                                                                        <div style={{ marginTop: "0.3rem", display: "flex", gap: "1rem", fontSize: "0.78rem" }}>
+                                                                            <span>
+                                                                                <span style={{ color: "var(--text-muted)" }}>Expected: </span>
+                                                                                <span style={{ fontWeight: 600 }}>{expected ? expected.name : <em style={{ fontWeight: 400, color: "var(--text-muted)" }}>Not set</em>}</span>
+                                                                            </span>
+                                                                            <span>
+                                                                                <span style={{ color: "var(--text-muted)" }}>Recorded: </span>
+                                                                                <span style={{ fontWeight: 600, color: mismatch ? "#b91c1c" : "inherit" }}>{recorded ? recorded.name : <em style={{ fontWeight: 400, color: "#b45309" }}>None</em>}</span>
+                                                                            </span>
+                                                                        </div>
+                                                                    </div>
+                                                                    {hasFlag && <span style={{ fontSize: "0.72rem", fontWeight: 700, background: "#fef2f2", color: "#b91c1c", padding: "0.15rem 0.5rem", borderRadius: "999px" }}>⚑ Flagged</span>}
+                                                                </div>
+                                                                <div style={{ display: "flex", gap: "1.25rem", alignItems: "center", flexWrap: "wrap" }}>
+                                                                    <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem", cursor: "pointer" }}>
+                                                                        <input type="checkbox" checked={!!flags.wrong_patient} onChange={e => setFlag("wrong_patient", e.target.checked)} />
+                                                                        Wrong patient checked in
+                                                                    </label>
+                                                                    <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem", cursor: "pointer" }}>
+                                                                        <input type="checkbox" checked={!!flags.wrong_insurance} onChange={e => setFlag("wrong_insurance", e.target.checked)} />
+                                                                        Wrong insurance recorded
+                                                                    </label>
+                                                                    {hasFlag && (
+                                                                        <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.82rem" }}>
+                                                                            Deduct
+                                                                            <input
+                                                                                type="number" min={0} max={100} placeholder="0"
+                                                                                value={flags.deduction ?? ""}
+                                                                                onChange={e => setFlag("deduction", e.target.value === "" ? undefined : Number(e.target.value))}
+                                                                                style={{ width: 56, padding: "0.2rem 0.4rem", border: "1px solid var(--border)", borderRadius: 4, fontSize: "0.82rem" }}
+                                                                            />
+                                                                            pts
+                                                                        </label>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                     {eventLog}
                                     {gradePanel}
                                 </div>

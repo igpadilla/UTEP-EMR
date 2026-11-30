@@ -15,7 +15,7 @@ const ROLES = [
     { value: "front_desk", label: "Front Desk" },
     { value: "med", label: "Med Student" },
     { value: "patient_actor", label: "Patient Actor" },
-    { value: "observer", label: "Observer" },
+    { value: "observer", label: "Patient Actor (legacy)" },
 ];
 
 const DISCIPLINES = [
@@ -29,6 +29,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
     const [endMode, setEndMode] = useState("workflow");
     const [duration, setDuration] = useState(30);
     const [simType, setSimType] = useState("assigned"); // "assigned" | "lobby"
+    const [simFormat, setSimFormat] = useState("full"); // "full" | "fast_pace" | "instructor_patient"
     const [lobbyTemplateIds, setLobbyTemplateIds] = useState([]); // for lobby mode
 
     // [{userId, simRole, discipline}]
@@ -66,6 +67,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                     setEndMode(sim.end_mode);
                     setDuration(sim.duration_minutes ?? 30);
                     if (sim.sim_type) setSimType(sim.sim_type);
+                    if (sim.sim_format) setSimFormat(sim.sim_format);
                     if (sim.lobby_template_ids) {
                         setLobbyTemplateIds(Array.isArray(sim.lobby_template_ids)
                             ? sim.lobby_template_ids
@@ -237,6 +239,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                 durationMinutes: endMode === "timer" ? Number(duration) : null,
                 simType: "lobby",
                 lobbyTemplateIds: lobbyTemplateIds,
+                simFormat,
             });
             onNavigate("simulationLobbyManager", id, { courseId, courseName });
         } catch (e) {
@@ -330,13 +333,30 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                     </div>
                 </section>
 
-                {/* ── Lobby: template selection ── */}
+                {/* ── Lobby: format + template selection ── */}
                 {simType === "lobby" && (
                     <section className="course-detail-section" style={{ marginBottom: "1.5rem", padding: "1.25rem" }}>
-                        <h4 style={{ marginTop: 0 }}>Patient Templates</h4>
+                        <h4 style={{ marginTop: 0 }}>Lobby Settings</h4>
+                        <div className="form-group" style={{ marginBottom: "1.25rem" }}>
+                            <label className="form-label" htmlFor="sim-format">Format</label>
+                            <select id="sim-format" className="form-input"
+                                value={simFormat} onChange={e => setSimFormat(e.target.value)}
+                                disabled={!!simId}>
+                                <option value="full">Full — groups of 3 (med + front desk + patient actor), 3-round rotation</option>
+                                <option value="fast_pace">Fast-pace — groups of 2 (med + patient actor), 2-round swap</option>
+                                <option value="instructor_patient">Instructor as patient — groups of 2 (med + front desk), 2-round swap</option>
+                            </select>
+                            {!!simId && (
+                                <p style={{ margin: "0.3rem 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                                    Format cannot be changed after creation.
+                                </p>
+                            )}
+                        </div>
+                        <h4 style={{ margin: "0 0 0.5rem" }}>Patient Templates</h4>
                         <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
-                            Select the templates students will encounter. You need at least 2× as many templates
-                            as med students to support a role switch (round 2).
+                            {simFormat === "full"
+                                ? "Need 1 template per student group per round. For 3 students (1 group), select 3 templates to support all 3 rounds."
+                                : "Need 1 template per med student per round. Select 2× as many templates as med students to support both rounds."}
                         </p>
                         {templates.length === 0 ? (
                             <p style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>

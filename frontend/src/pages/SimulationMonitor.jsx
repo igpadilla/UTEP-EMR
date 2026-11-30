@@ -52,6 +52,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
     const [confirmStop, setConfirmStop] = useState(false);
     const [stopping, setStopping] = useState(false);
     const [switching, setSwitching] = useState(false);
+    const [selectedEnc, setSelectedEnc] = useState(null);
     const [error, setError] = useState("");
     const unsubRef = useRef(null);
 
@@ -133,6 +134,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
 
     const isEnded = sim?.status === "ended";
     const isActive = sim?.status === "active";
+    const isInstructor = !!currentUserId && sim?.instructor_id === currentUserId;
     const endsAt = sim?.ends_at ? new Date(sim.ends_at) : null;
     const timeLeft = endsAt ? Math.max(0, Math.floor((endsAt - now) / 1000)) : null;
     const timeLeftLabel = timeLeft !== null
@@ -171,7 +173,12 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                 ⏱ {timeLeftLabel}
                             </span>
                         )}
-                        {isActive && sim?.sim_type === "lobby" && sim?.current_round === 1 && (
+                        {isActive && sim?.sim_type === "lobby" && sim?.current_round > 1 && (
+                            <span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "0.4rem 0.9rem", borderRadius: "6px", fontWeight: 600, fontSize: "0.875rem" }}>
+                                Round {sim.current_round}
+                            </span>
+                        )}
+                        {isInstructor && isActive && sim?.sim_type === "lobby" && (sim?.current_round ?? 1) < (sim?.sim_format === "full" ? 3 : 2) && (
                             <button type="button"
                                 style={{
                                     background: "#2563eb", color: "#fff", border: "none",
@@ -180,15 +187,10 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                 }}
                                 onClick={handleSwitchRound}
                                 disabled={switching}>
-                                {switching ? "Switching…" : "Switch Roles →"}
+                                {switching ? "Switching…" : `Switch Roles → Round ${(sim?.current_round ?? 1) + 1}`}
                             </button>
                         )}
-                        {isActive && sim?.sim_type === "lobby" && sim?.current_round > 1 && (
-                            <span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "0.4rem 0.9rem", borderRadius: "6px", fontWeight: 600, fontSize: "0.875rem" }}>
-                                Round {sim.current_round}
-                            </span>
-                        )}
-                        {isActive && (
+                        {isInstructor && isActive && (
                             <button type="button"
                                 style={{
                                     background: "#dc2626", color: "#fff", border: "none",
@@ -271,11 +273,14 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                     const frontDesk = enc.front_desk ? `${enc.front_desk.first_name} ${enc.front_desk.last_name}` : null;
                                     const medStudent = enc.med_student ? `${enc.med_student.first_name} ${enc.med_student.last_name}` : null;
                                     return (
-                                        <div key={enc.id} style={{
-                                            background: "#fff", borderRadius: "6px",
-                                            padding: "0.6rem 0.75rem", marginBottom: "0.5rem",
-                                            border: "1px solid var(--border)", fontSize: "0.8rem"
-                                        }}>
+                                        <div key={enc.id}
+                                            onClick={() => isInstructor && setSelectedEnc(enc)}
+                                            style={{
+                                                background: "#fff", borderRadius: "6px",
+                                                padding: "0.6rem 0.75rem", marginBottom: "0.5rem",
+                                                border: "1px solid var(--border)", fontSize: "0.8rem",
+                                                cursor: isInstructor ? "pointer" : "default",
+                                            }}>
                                             <div style={{ fontWeight: 600 }}>{patientName(enc)}</div>
                                             {enc.scheduled_time && (
                                                 <div style={{ color: "var(--text-muted)" }}>
@@ -436,6 +441,90 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                 )}
 
                 </div>{/* end grid */}
+
+                {/* ── Patient detail modal (instructor) ── */}
+                {selectedEnc && (() => {
+                    const pt = selectedEnc.patient_templates;
+                    const script = selectedEnc.script ?? {};
+                    const checks = script.checks ?? [];
+                    const progress = Array.isArray(selectedEnc.script_progress) ? selectedEnc.script_progress : [];
+                    return (
+                        <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 999 }}
+                            onClick={() => setSelectedEnc(null)}>
+                            <div style={{ background: "#fff", borderRadius: "14px", width: "min(680px, 94vw)", maxHeight: "85vh", overflow: "hidden", display: "flex", flexDirection: "column" }}
+                                onClick={e => e.stopPropagation()}>
+                                {/* Header */}
+                                <div style={{ padding: "1.1rem 1.4rem", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                                    <div>
+                                        <p style={{ margin: 0, fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>Patient</p>
+                                        <h3 style={{ margin: "0.1rem 0 0", fontSize: "1.15rem" }}>{pt ? `${pt.first_name} ${pt.last_name}` : "—"}</h3>
+                                        {pt && (
+                                            <div style={{ display: "flex", gap: "1rem", marginTop: "0.3rem", fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                                                {pt.age != null && <span>Age: <strong style={{ color: "var(--text)" }}>{pt.age}</strong></span>}
+                                                {pt.sex && <span>Sex: <strong style={{ color: "var(--text)" }}>{pt.sex}</strong></span>}
+                                                {pt.chief_complaint && <span>CC: <strong style={{ color: "var(--text)" }}>{pt.chief_complaint}</strong></span>}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <button type="button" onClick={() => setSelectedEnc(null)}
+                                        style={{ background: "none", border: "none", cursor: "pointer", fontSize: "1.3rem", color: "var(--text-muted)", lineHeight: 1, padding: "0.1rem 0.3rem" }}>
+                                        ×
+                                    </button>
+                                </div>
+                                {/* Body */}
+                                <div style={{ overflowY: "auto", padding: "1.1rem 1.4rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+                                    {/* Status + assigned staff */}
+                                    <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", fontSize: "0.8rem" }}>
+                                        <span style={{ padding: "0.2rem 0.6rem", borderRadius: "6px", background: STATUS_COLOR[selectedEnc.status] ?? "#f1f5f9", fontWeight: 600 }}>
+                                            {STATUS_LABEL[selectedEnc.status] ?? selectedEnc.status}
+                                        </span>
+                                        {selectedEnc.actor && <span style={{ color: "#0369a1" }}>Actor: {selectedEnc.actor.first_name} {selectedEnc.actor.last_name}</span>}
+                                        {selectedEnc.front_desk && <span style={{ color: "#15803d" }}>Front desk: {selectedEnc.front_desk.first_name} {selectedEnc.front_desk.last_name}</span>}
+                                        {selectedEnc.med_student && <span style={{ color: "#7c3aed" }}>Med: {selectedEnc.med_student.first_name} {selectedEnc.med_student.last_name}</span>}
+                                    </div>
+                                    {/* Discharge notes */}
+                                    {selectedEnc.discharge_notes && (
+                                        <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "0.75rem 1rem", fontSize: "0.875rem" }}>
+                                            <p style={{ margin: "0 0 0.2rem", fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#15803d" }}>Follow-up instructions</p>
+                                            <p style={{ margin: 0, color: "var(--text)", lineHeight: 1.5 }}>{selectedEnc.discharge_notes}</p>
+                                        </div>
+                                    )}
+                                    {/* Narrative */}
+                                    {script.narrative?.trim() ? (
+                                        <div>
+                                            <p style={{ margin: "0 0 0.4rem", fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)" }}>Patient Script</p>
+                                            <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "8px", padding: "0.9rem 1rem", fontSize: "0.875rem", lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
+                                                {script.narrative}
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--text-muted)", fontStyle: "italic" }}>No patient script provided.</p>
+                                    )}
+                                    {/* Checklist (read-only) */}
+                                    {checks.length > 0 && (
+                                        <div>
+                                            <p style={{ margin: "0 0 0.4rem", fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)" }}>
+                                                Actor Checklist — {checks.filter(c => progress.includes(c.id)).length}/{checks.length} done
+                                            </p>
+                                            <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+                                                {checks.map(c => {
+                                                    const done = progress.includes(c.id);
+                                                    return (
+                                                        <div key={c.id} style={{ display: "flex", alignItems: "center", gap: "0.6rem", padding: "0.5rem 0.75rem", borderRadius: "7px", background: done ? "#f0fdf4" : "#fff", border: `1px solid ${done ? "#bbf7d0" : "var(--border)"}`, fontSize: "0.875rem" }}>
+                                                            <span style={{ fontSize: "0.9rem" }}>{done ? "✓" : "○"}</span>
+                                                            <span style={{ textDecoration: done ? "line-through" : "none", color: done ? "var(--text-muted)" : "var(--text)" }}>{c.text}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
+
             </main>
         </div>
     );

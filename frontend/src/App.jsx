@@ -33,6 +33,7 @@ import FrontDeskSimBoard from "./pages/FrontDeskSimBoard.jsx";
 import MedSimBoard from "./pages/MedSimBoard.jsx";
 import SimulationPatientView from "./pages/SimulationPatientView.jsx";
 import PatientActorSim from "./pages/PatientActorSim.jsx";
+import ObserverSimBoard from "./pages/ObserverSimBoard.jsx";
 import AuditLog from "./pages/AuditLog.jsx";
 import { stopSimulation } from "./services/simulationService.js";
 
@@ -308,7 +309,7 @@ export default function App() {
         : nav.page === "studentCases" ? "studentCases"
         : nav.page === "studentCourses" || nav.page === "studentCourseDetail" ? "myCourses"
         : nav.page === "simulationList" || nav.page === "simulationBuilder" || nav.page === "simulationMonitor" ? "courses"
-        : nav.page === "simulationLobby" || nav.page === "simulationLobbyWaiting" || nav.page === "frontDeskSim" || nav.page === "medSim" || nav.page === "patientActorSim" ? "myCourses"
+        : nav.page === "simulationLobby" || nav.page === "simulationLobbyWaiting" || nav.page === "frontDeskSim" || nav.page === "medSim" || nav.page === "patientActorSim" || nav.page === "observerSim" ? "myCourses"
         : nav.page === "simulationLobbyManager" ? "courses"
         : nav.page === "auditLog" ? "auditLog"
         : nav.page === "rooms" ? "rooms"
@@ -469,6 +470,9 @@ export default function App() {
             break;
         case "patientActorSim":
             pageContent = <PatientActorSim simId={nav.id} onNavigate={navigate} />;
+            break;
+        case "observerSim":
+            pageContent = <ObserverSimBoard simId={nav.id} onNavigate={navigate} />;
             break;
         case "auditLog":
             pageContent = isAdmin ? <AuditLog /> : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;

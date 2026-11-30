@@ -219,7 +219,8 @@ export async function getMyCourseCases(courseId) {
         .select(`
             id, encounter_status, assigned_at, due_date, score, max_score,
             encounter_notes, addendums,
-            instructor_feedback, chart_annotations, patient_snapshot
+            instructor_feedback, chart_annotations, patient_snapshot,
+            sim_encounter:simulation_encounters!assigned_case_id ( id, status, simulation_id )
         `)
         .eq("course_id", courseId)
         .order("due_date", { ascending: true, nullsFirst: false });
@@ -388,7 +389,7 @@ export async function getCourseSimulations(courseId) {
         .from("simulations")
         .select(`
             id, title, status, mode, started_at, ended_at, created_at,
-            simulation_participants ( user_id, sim_role, instructor_feedback, rubric_scores, reviewed_at, reviewed_by )
+            simulation_participants ( user_id, sim_role, round, instructor_feedback, rubric_scores, reviewed_at, reviewed_by )
         `)
         .eq("course_id", courseId)
         .neq("status", "draft")
@@ -397,7 +398,7 @@ export async function getCourseSimulations(courseId) {
     return data || [];
 }
 
-export async function gradeSimParticipant(simId, userId, { score, feedback }) {
+export async function gradeSimParticipant(simId, userId, round, { score, feedback }) {
     const { data: { user } } = await supabase.auth.getUser();
     const { data, error } = await supabase
         .from("simulation_participants")
@@ -409,6 +410,7 @@ export async function gradeSimParticipant(simId, userId, { score, feedback }) {
         })
         .eq("simulation_id", simId)
         .eq("user_id", userId)
+        .eq("round", round)
         .select();
     if (error) throw error;
     return data?.[0];

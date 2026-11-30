@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 export const ROLE_INFO = {
     med: { label: "Med Student", img: "/sim-icons/med.png", desc: "You will evaluate and treat a patient.", color: "#0ea5e9", bg: "#e0f2fe" },
     front_desk: { label: "Front Desk", img: "/sim-icons/front-desk.png", desc: "You will check in and discharge patients.", color: "#7c3aed", bg: "#ede9fe" },
-    patient_actor: { label: "Patient Actor", img: "/sim-icons/patient-actor.png", desc: "You will act as a patient at the front desk.", color: "#d97706", bg: "#fef3c7" },
-    observer: { label: "Observer", img: "/sim-icons/observer.png", desc: "You will watch the simulation.", color: "#64748b", bg: "#f1f5f9" },
+    patient_actor: { label: "Patient Actor", img: "/sim-icons/patient.png", desc: "You will act as a patient at the front desk.", color: "#d97706", bg: "#fef3c7" },
+    observer: { label: "Patient Actor", img: "/sim-icons/patient.png", desc: "You will act as a patient at the front desk.", color: "#d97706", bg: "#fef3c7" },
 };
 
 export default function RoleReveal({ role, onDone }) {
