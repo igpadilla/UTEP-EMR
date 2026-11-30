@@ -1,49 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import medicines from "../data/medicines.json";
 import { medicationName, medicationDetails } from "./medicationDisplay.js";
-import { checkMedicationInteractions } from "../services/medicationSafetyService.js";
+import MedicationSafetyAlerts, { useMedicationSafety } from "./MedicationSafetyAlerts.jsx";
 
 const FREQUENCIES = [1, 2, 3, 4];
 
-const SEVERITY_STYLES = {
-    contraindicated: {
-        bg: "#fef2f2",
-        border: "#ef4444",
-        badgeBg: "#dc2626",
-        badgeText: "#ffffff",
-        title: "#991b1b",
-    },
-    major: {
-        bg: "#fff7ed",
-        border: "#f97316",
-        badgeBg: "#ea580c",
-        badgeText: "#ffffff",
-        title: "#9a3412",
-    },
-    moderate: {
-        bg: "#fefce8",
-        border: "#eab308",
-        badgeBg: "#ca8a04",
-        badgeText: "#ffffff",
-        title: "#854d0e",
-    },
-    minor: {
-        bg: "#eff6ff",
-        border: "#60a5fa",
-        badgeBg: "#2563eb",
-        badgeText: "#ffffff",
-        title: "#1e40af",
-    },
-};
-
-const ALERT_TYPE_LABELS = {
-    drug_interaction: "Drug Interaction",
-    allergy: "Allergy Conflict",
-    duplicate_therapy: "Duplicate Therapy",
-    dosage: "Dosage Alert",
-};
-
-export default function MedicationSelector({ value = [], onChange, allergies = [], patientId = null }) {
+// `allergies` (the patient's) are included in the safety check; alerts are advice and never block adding.
+export default function MedicationSelector({ value = [], onChange, allergies = [] }) {
     // value: array of { medicine, dosage, frequency }
     const safeValue = Array.isArray(value) ? value : [];
     const safeAllergies = Array.isArray(allergies) ? allergies : [];
@@ -53,57 +16,12 @@ export default function MedicationSelector({ value = [], onChange, allergies = [
     const [frequency, setFrequency] = useState(1);
     const [dosageError, setDosageError] = useState("");
 
-    const [safetyResult, setSafetyResult] = useState(null);
-    const [checkingSafety, setCheckingSafety] = useState(false);
-    const [safetyError, setSafetyError] = useState("");
-
-    const medsKey = JSON.stringify(safeValue);
-    const allergiesKey = JSON.stringify(safeAllergies);
-
-    useEffect(() => {
-        const parsedDosage = parseFloat(dosage);
-        const candidate = selected
-            ? {
-                  medicine: selected,
-                  dosage: Number.isFinite(parsedDosage) ? parsedDosage : undefined,
-                  frequency,
-              }
-            : null;
-
-        if (safeValue.length === 0 && !candidate) {
-            setSafetyResult(null);
-            setSafetyError("");
-            setCheckingSafety(false);
-            return;
-        }
-
-        let cancelled = false;
-        const timer = setTimeout(async () => {
-            setCheckingSafety(true);
-            setSafetyError("");
-            try {
-                const res = await checkMedicationInteractions({
-                    medications: safeValue,
-                    candidate,
-                    allergies: safeAllergies,
-                    patientId,
-                });
-                if (!cancelled) setSafetyResult(res);
-            } catch (err) {
-                if (!cancelled) {
-                    setSafetyResult(null);
-                    setSafetyError(err?.message || "Unable to reach medication safety service.");
-                }
-            } finally {
-                if (!cancelled) setCheckingSafety(false);
-            }
-        }, 200);
-
-        return () => {
-            cancelled = true;
-            clearTimeout(timer);
-        };
-    }, [medsKey, allergiesKey, selected, dosage, frequency, patientId]);
+    // The medication being added counts too, so an alert can show before it is added.
+    const parsedDosage = parseFloat(dosage);
+    const candidate = selected
+        ? { medicine: selected, dosage: Number.isFinite(parsedDosage) ? parsedDosage : undefined, frequency }
+        : null;
+    const safety = useMedicationSafety({ medications: safeValue, candidate, allergies: safeAllergies });
 
     function handleSelect(med) {
         setSelected(med);
@@ -130,8 +48,6 @@ export default function MedicationSelector({ value = [], onChange, allergies = [
     function handleRemove(index) {
         onChange(safeValue.filter((v, itemIndex) => itemIndex !== index));
     }
-
-    const alerts = safetyResult?.alerts ?? [];
 
     return (
         <div>
@@ -218,75 +134,7 @@ export default function MedicationSelector({ value = [], onChange, allergies = [
                 <p style={{ color: "red", fontSize: "0.85rem", marginTop: "0.25rem" }}>{dosageError}</p>
             )}
 
-            {/* Live Medication Safety & Interaction Alerts */}
-            {checkingSafety && (
-                <p style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "0.6rem" }}>
-                    Checking drug interactions and safety rules...
-                </p>
-            )}
-
-            {!checkingSafety && safetyError && (
-                <p style={{ fontSize: "0.8rem", color: "#94a3b8", marginTop: "0.6rem" }}>
-                    Safety check unavailable: {safetyError}
-                </p>
-            )}
-
-            {!checkingSafety && alerts.length > 0 && (
-                <div style={{ marginTop: "0.75rem", display: "flex", flexDirection: "column", gap: "0.5rem" }} role="alert">
-                    {alerts.map((alert) => {
-                        const style = SEVERITY_STYLES[alert.severity] ?? SEVERITY_STYLES.moderate;
-                        return (
-                            <div
-                                key={alert.id}
-                                style={{
-                                    background: style.bg,
-                                    border: `1px solid ${style.border}`,
-                                    borderLeft: `4px solid ${style.border}`,
-                                    borderRadius: "6px",
-                                    padding: "0.6rem 0.75rem",
-                                    fontSize: "0.85rem",
-                                }}
-                            >
-                                <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap", marginBottom: "0.25rem" }}>
-                                    <span
-                                        style={{
-                                            background: style.badgeBg,
-                                            color: style.badgeText,
-                                            fontSize: "0.7rem",
-                                            fontWeight: 700,
-                                            textTransform: "uppercase",
-                                            padding: "0.1rem 0.45rem",
-                                            borderRadius: "4px",
-                                            letterSpacing: "0.03em",
-                                        }}
-                                    >
-                                        {alert.severity}
-                                    </span>
-                                    <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#475569" }}>
-                                        {ALERT_TYPE_LABELS[alert.type] ?? alert.type}
-                                    </span>
-                                    {alert.drugs?.length > 0 && (
-                                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>
-                                            ({alert.drugs.join(" + ")})
-                                        </span>
-                                    )}
-                                </div>
-                                <div style={{ fontWeight: 600, color: style.title, marginBottom: "0.2rem" }}>
-                                    {alert.title}
-                                </div>
-                                <div style={{ color: "#334155", marginBottom: "0.25rem" }}>
-                                    {alert.description}
-                                </div>
-                                {alert.recommendation && (
-                                    <div style={{ fontSize: "0.8rem", color: "#475569" }}>
-                                        <strong>Recommendation:</strong> {alert.recommendation}
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-            )}
+            <MedicationSafetyAlerts status={safety.status} alerts={safety.alerts} />
         </div>
     );
 }

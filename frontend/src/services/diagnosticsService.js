@@ -1,10 +1,9 @@
 import { supabase } from "../supabase.js";
 import { logCaseAction, logRecordView, ACTION_TYPES } from "./auditService.js";
 import localCatalog from "../data/diagnosticsCatalog.json";
+// Without a configured backend, the built-in catalog and lab ranges are used.
+import { fetchBackend } from "./backendApi.js";
 
-// The optional FastAPI backend, only when configured. Without it the built-in catalog and lab ranges are used,
-// so the app never sends the user's session token to an address nobody set up (such as their own computer).
-const API_BASE = import.meta.env?.VITE_API_BASE_URL || import.meta.env?.VITE_API_URL || null;
 const BUCKET = "diagnostic-attachments";
 
 function formatRange(low, high) {
@@ -59,24 +58,6 @@ export function evaluateLabValuesLocal(testCode, values = []) {
         has_critical: hasCritical,
         analytes,
     };
-}
-
-async function fetchBackend(path, options = {}) {
-    if (!API_BASE) throw new Error("No backend configured");
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (!token) throw new Error("No session token");
-
-    const response = await fetch(`${API_BASE}${path}`, {
-        ...options,
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            ...(options.headers || {}),
-        },
-    });
-    if (!response.ok) throw new Error(`Backend error: ${response.status}`);
-    return response.json();
 }
 
 export async function getDiagnosticsCatalog({ category, q } = {}) {
