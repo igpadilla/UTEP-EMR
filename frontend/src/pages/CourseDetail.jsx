@@ -9,6 +9,7 @@ import {
     getClinicalRoles,
     getStudents,
     updateCourse,
+    setCourseVitalRangeWarnings,
     unenrollStudent,
     createAnnouncement,
     deleteAnnouncement,
@@ -94,6 +95,8 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
     const [editForm, setEditForm] = useState({ course_number: "", crn: "", discipline: "" });
     const [saving, setSaving] = useState(false);
     const [editError, setEditError] = useState("");
+    const [vitalRangesSaving, setVitalRangesSaving] = useState(false);
+    const [vitalRangesError, setVitalRangesError] = useState("");
 
     // Roster state
     const [unenrollingId, setUnenrollingId] = useState(null);
@@ -288,6 +291,22 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
     }
 
     // ── Grading ──────────────────────────────────────────────────────────────
+    async function toggleVitalRangeWarnings(enabled) {
+        // Show the change right away; put it back if the save fails.
+        setCourse((prev) => ({ ...prev, vital_range_warnings: enabled }));
+        setVitalRangesSaving(true);
+        setVitalRangesError("");
+        try {
+            const saved = await setCourseVitalRangeWarnings(courseId, enabled);
+            setCourse((prev) => ({ ...prev, vital_range_warnings: saved }));
+        } catch (err) {
+            console.error(err);
+            setCourse((prev) => ({ ...prev, vital_range_warnings: !enabled }));
+            setVitalRangesError("Could not save this setting. Try again.");
+        }
+        setVitalRangesSaving(false);
+    }
+
     function openReview(c) {
         logRecordView("assigned_cases", c.id);
         setReviewCase(c);
@@ -1033,6 +1052,29 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                             </div>
                                         </div>
                                     )}
+                                </div>
+                            </div>
+
+                            {/* Vital signs setting */}
+                            <div className="course-detail-section" style={{ marginBottom: "1rem" }}>
+                                <div className="course-detail-section-header">
+                                    <h3>Vital Signs</h3>
+                                </div>
+                                <div style={{ padding: "1.25rem", maxWidth: 560 }}>
+                                    <label style={{ display: "flex", gap: "0.6rem", alignItems: "flex-start", cursor: isOwner || canManageStudents ? "pointer" : "default" }}>
+                                        <input type="checkbox" checked={course.vital_range_warnings === true}
+                                            disabled={!(isOwner || canManageStudents) || vitalRangesSaving}
+                                            onChange={(e) => toggleVitalRangeWarnings(e.target.checked)}
+                                            style={{ marginTop: "0.2rem" }} />
+                                        <span>
+                                            <strong style={{ display: "block", fontSize: "0.875rem" }}>Warn students about vital sign ranges</strong>
+                                            <span className="instructor-baseline-hint">
+                                                When on, students' case charts mark vitals as High, Low or Critical and shade the normal ranges.
+                                                When off, students judge the values themselves. Impossible values are always caught.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    {vitalRangesError && <p className="form-message form-message-error" role="alert" style={{ marginTop: "0.75rem" }}>{vitalRangesError}</p>}
                                 </div>
                             </div>
                         </div>

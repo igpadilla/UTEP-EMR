@@ -41,7 +41,7 @@ function SummaryCard({ title, tab, onOpenTab, children }) {
 
 
 // Overview of the other chart tabs. Demographics and case details have their own tabs.
-export default function PatientSummary({ patient, patientId, caseId, onOpenTab }) {
+export default function PatientSummary({ patient, patientId, caseId, onOpenTab, showVitalRanges = true }) {
     const [latestVitals, setLatestVitals] = useState(null);
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -87,7 +87,7 @@ export default function PatientSummary({ patient, patientId, caseId, onOpenTab }
                                 const value = row.value ? row.value(latestVitals) : latestVitals[row.field];
                                 return <div key={row.label}><dt>{row.label}</dt>
                                     <dd>{value == null || value === "" ? "—" : `${value} ${row.unit}`}
-                                        {value != null && value !== "" && <Flag value={row.flag ? row.flag(latestVitals) : getFlag(row.field, value)} />}</dd></div>;
+                                        {showVitalRanges && value != null && value !== "" && <Flag value={row.flag ? row.flag(latestVitals) : getFlag(row.field, value)} />}</dd></div>;
                             })}
                         </dl>
                     </>}

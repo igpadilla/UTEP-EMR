@@ -148,6 +148,8 @@ export default function PatientChart({
     const allergies = patientList(patient.allergies);
     const canEdit = canEditPatient && !caseId && (Boolean(patient.id) || creating);
     const locked = Boolean(caseId) && !EDITABLE_STATUSES.includes(caseStatus);
+    // Vital-sign range warnings: always on a patient's own chart; on a case copy only if its course turned them on.
+    const showVitalRanges = !caseId || caseInfo?.vital_range_warnings === true;
     const activeIndex = tabs.indexOf(activeTab);
     const sectionProps = {
         patient, canEdit, onCancel: () => setEditingSection(null), onSaved: savedPatient, creating,
@@ -216,7 +218,7 @@ export default function PatientChart({
                 {caseId && ["Summary", "Demographics", "Allergies & History", "Diagnoses"].includes(activeTab)
                     && <p className="chart-edit-hint">These are the patient details saved with this case. They are read-only here.</p>}
 
-                {activeTab === "Summary" ? <PatientSummary patient={patient} patientId={id} caseId={caseId} onOpenTab={chooseTab} />
+                {activeTab === "Summary" ? <PatientSummary patient={patient} patientId={id} caseId={caseId} onOpenTab={chooseTab} showVitalRanges={showVitalRanges} />
                     : activeTab === "Case & Notes" ? <>
                         <CaseDetails patient={patient} caseInfo={caseInfo} />
                         <section className="chart-case-note" aria-labelledby="chart-case-note-heading">
@@ -238,7 +240,7 @@ export default function PatientChart({
                     </>
                     : activeTab === "Diagnoses" ? <PatientDiagnoses {...sectionProps} editing={editingSection === "diagnoses"}
                         onEdit={() => setEditingSection("diagnoses")} />
-                    : activeTab === "Vitals" ? <VitalsPanel patientId={id} caseId={caseId} locked={locked} />
+                    : activeTab === "Vitals" ? <VitalsPanel patientId={id} caseId={caseId} locked={locked} showRanges={showVitalRanges} />
                     : activeTab === "Labs & Imaging" ? <DiagnosticsPanel patientId={id} caseId={caseId} locked={locked} canReleaseToPortal={canEdit} />
                     : activeTab === "Medications" ? <PatientMedications {...sectionProps} editing={editingSection === "medications"}
                         onEdit={() => setEditingSection("medications")} />

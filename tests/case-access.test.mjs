@@ -705,3 +705,23 @@ test("signed clinical notes are immutable; students can only append addendums fo
         await db.close();
     }
 });
+
+test("vital range warnings are off by default and only the course's instructor or an admin can turn them on", async () => {
+    const db = await setup();
+    try {
+        const read = async (user) => (await as(db, user, `select vital_range_warnings as enabled from courses where id = '${NURSING_COURSE}'`))[0].enabled;
+        assert.equal(await read(NURSE_STUDENT), false);
+
+        // A student and another instructor cannot change it.
+        assert.equal((await as(db, NURSE_STUDENT, `update courses set vital_range_warnings = true where id = '${NURSING_COURSE}' returning id`)).length, 0);
+        assert.equal((await as(db, OTHER_TEACHER, `update courses set vital_range_warnings = true where id = '${NURSING_COURSE}' returning id`)).length, 0);
+        assert.equal(await read(ADMIN), false);
+
+        await as(db, TEACHER, `update courses set vital_range_warnings = true where id = '${NURSING_COURSE}'`);
+        assert.equal(await read(NURSE_STUDENT), true);   // the student's case chart can read it
+        await as(db, ADMIN, `update courses set vital_range_warnings = false where id = '${NURSING_COURSE}'`);
+        assert.equal(await read(NURSE_STUDENT), false);
+    } finally {
+        await db.close();
+    }
+});

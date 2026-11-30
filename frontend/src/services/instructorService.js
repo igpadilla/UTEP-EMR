@@ -103,7 +103,7 @@ export async function getCourseById(courseId) {
     const { data, error } = await supabase
         .from("courses")
         
-        .select("id, course_number, crn, discipline, instructor_id, profiles!instructor_id ( first_name, last_name )")
+        .select("id, course_number, crn, discipline, vital_range_warnings, instructor_id, profiles!instructor_id ( first_name, last_name )")
         .eq("id", courseId)
         .single();
     if (error) throw error;
@@ -129,7 +129,7 @@ export async function getCourseAssignedCases(courseId) {
 export async function getAllCourses() {
     const { data, error } = await supabase
         .from("courses")
-        .select("id, course_number, crn, discipline, instructor_id, profiles!instructor_id ( first_name, last_name )")
+        .select("id, course_number, crn, discipline, vital_range_warnings, instructor_id, profiles!instructor_id ( first_name, last_name )")
         .order("course_number");
     if (error) throw error;
     return data;
@@ -140,7 +140,7 @@ export async function createCourse({ course_number, crn, discipline }) {
     const { data, error } = await supabase
         .from("courses")
         .insert({ instructor_id: user.id, course_number: course_number.trim(), crn: crn.trim(), discipline: discipline || null })
-        .select("id, course_number, crn, discipline, instructor_id, profiles!instructor_id ( first_name, last_name )")
+        .select("id, course_number, crn, discipline, vital_range_warnings, instructor_id, profiles!instructor_id ( first_name, last_name )")
         .single();
     if (error) throw error;
     return data;
@@ -151,10 +151,22 @@ export async function updateCourse(courseId, { course_number, crn, discipline })
         .from("courses")
         .update({ course_number: course_number.trim(), crn: crn.trim(), discipline: discipline || null })
         .eq("id", courseId)
-        .select("id, course_number, crn, discipline, instructor_id, profiles!instructor_id ( first_name, last_name )")
+        .select("id, course_number, crn, discipline, vital_range_warnings, instructor_id, profiles!instructor_id ( first_name, last_name )")
         .single();
     if (error) throw error;
     return data;
+}
+
+// Course setting: flag vitals outside the normal ranges on this course's case charts.
+export async function setCourseVitalRangeWarnings(courseId, enabled) {
+    const { data, error } = await supabase
+        .from("courses")
+        .update({ vital_range_warnings: Boolean(enabled) })
+        .eq("id", courseId)
+        .select("vital_range_warnings")
+        .single();
+    if (error) throw error;
+    return data.vital_range_warnings;
 }
 
 export async function deleteCourse(courseId) {

@@ -26,7 +26,8 @@ const ROWS = [
 
 // Pass `patientId` for an instructor's patient, or `caseId` for a student's case copy.
 // `locked` makes it read-only (a submitted case).
-export default function VitalsPanel({ patientId, caseId, locked = false }) {
+// `showRanges` off hides High / Low / Critical flags and normal-range bands (a course setting for case charts).
+export default function VitalsPanel({ patientId, caseId, locked = false, showRanges = true }) {
     const owner = { patientId, caseId };
     const [vitals, setVitals] = useState([]);
     const [history, setHistory] = useState([]); // every set, for the corrections list
@@ -90,7 +91,7 @@ export default function VitalsPanel({ patientId, caseId, locked = false }) {
     if (showForm || correcting) {
         return (
             <section className="vitals-panel">
-                <VitalsForm owner={owner} correcting={correcting} onSaved={handleSaved} onCancel={closeForm} />
+                <VitalsForm owner={owner} correcting={correcting} onSaved={handleSaved} onCancel={closeForm} showRanges={showRanges} />
             </section>
         );
     }
@@ -124,7 +125,7 @@ export default function VitalsPanel({ patientId, caseId, locked = false }) {
                 // Both cards share the same columns; they scroll sideways together.
                 <div className="vitals-scroll">
                     <div className="vitals-columns" style={{ "--vitals-columns": columns.length }}>
-                        <VitalsTrends columns={columns} formatTime={formatDate} />
+                        <VitalsTrends columns={columns} formatTime={formatDate} showRanges={showRanges} />
 
                         <div className="vitals-card">
                             <div className="vitals-card-header">
@@ -165,7 +166,7 @@ export default function VitalsPanel({ patientId, caseId, locked = false }) {
                                             {row.label} <span className="vitals-unit">{row.unit}</span>
                                         </th>
                                         {columns.map((set, i) => (
-                                            <Cell key={set.id} value={rowValue(row, set)} flag={rowFlag(row, set)} latest={i === lastIndex} />
+                                            <Cell key={set.id} value={rowValue(row, set)} flag={showRanges ? rowFlag(row, set) : ""} latest={i === lastIndex} />
                                         ))}
                                     </tr>
                                 ))}

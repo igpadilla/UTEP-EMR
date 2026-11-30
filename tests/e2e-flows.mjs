@@ -338,12 +338,18 @@ await step("case copy has the chart's lab, medication and referral", "student", 
     await tab(p, "Referrals");
     await see(p, "E2E: review antihypertensive therapy");
 });
-await step("record vitals on the case", "student", async (p) => {
+await step("record vitals on the case (range warnings off by default)", "student", async (p) => {
     await tab(p, "Vitals");
     await p.getByRole("button", { name: "+ Record vitals" }).click();
-    for (const [label, value] of [["Systolic BP (mmHg)", "132"], ["Diastolic BP (mmHg)", "84"], ["Heart rate (bpm)", "90"]]) await p.getByLabel(label).fill(value);
+    // Heart rate 130 is above the normal range; the course hasn't turned range warnings on, so nothing says so.
+    for (const [label, value] of [["Systolic BP (mmHg)", "132"], ["Diastolic BP (mmHg)", "84"], ["Heart rate (bpm)", "130"]]) await p.getByLabel(label).fill(value);
+    await p.getByLabel("Resp. rate (/min)").focus();
+    await p.waitForTimeout(300);
+    if (await p.getByText("High - confirm value").count()) throw new Error("The form warned about a high value with range warnings off");
+    if (await p.getByText("Within range").count()) throw new Error("The form said \"Within range\" with range warnings off");
     await p.getByRole("button", { name: "Save vitals" }).click();
     await see(p, /sets on record/);
+    if (await p.locator(".vitals-flag-label").count()) throw new Error("The flowsheet flagged values with range warnings off");
 });
 await step("send an SBAR referral from the case", "student", async (p) => {
     await tab(p, "Referrals");
@@ -413,6 +419,27 @@ await step("approve and sign off", "instructor", async (p) => {
         const { data } = await db.from("assigned_cases").select("encounter_status").eq("student_id", ids.student).eq("course_id", courseId).single();
         if (data.encounter_status !== "completed") throw new Error(`Case status is ${data.encounter_status}, expected completed`);
     }
+});
+
+// ── Course setting: vital range warnings ────────────────────────────────────
+await step("turn on vital range warnings in course Settings", "instructor", async (p) => {
+    await openCourse(p);
+    await p.getByRole("button", { name: "Settings", exact: true }).click();
+    const box = p.getByRole("checkbox", { name: /Warn students about vital sign ranges/ });
+    if (await box.isChecked()) throw new Error("Range warnings were already on for a new course");
+    await box.check();
+    await p.waitForTimeout(500);
+    await p.reload();
+    await openCourse(p);
+    await p.getByRole("button", { name: "Settings", exact: true }).click();
+    if (!await p.getByRole("checkbox", { name: /Warn students about vital sign ranges/ }).isChecked()) throw new Error("The setting did not save");
+});
+await step("student's case chart now flags the high heart rate", "student", async (p) => {
+    await p.getByRole("button", { name: "Refresh chart" }).click();
+    await tab(p, "Vitals");
+    await p.locator(".vitals-flag-label").first().waitFor();
+    await tab(p, "Summary");
+    await see(p, "▲ H");
 });
 
 // ── Patient portal ───────────────────────────────────────────────────────────
