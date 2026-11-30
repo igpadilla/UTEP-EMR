@@ -1,3 +1,5 @@
+import { ageFromDob } from "../../lib/age.js";
+
 function text(value) {
     return typeof value === "string" ? value : "";
 }
@@ -33,11 +35,6 @@ export function demographicsToUpdate(form, patient, today = localToday()) {
     const lastName = text(form.last_name).trim();
     if (!firstName || !lastName) throw new Error("First and last names are required.");
 
-    const age = Number(form.age);
-    if (String(form.age ?? "").trim() === "" || !Number.isInteger(age) || age < 0 || age > 150) {
-        throw new Error("Age must be a whole number from 0 to 150.");
-    }
-
     const birthDate = text(form.date_of_birth).trim();
     if (birthDate) {
         const parsed = new Date(`${birthDate}T00:00:00Z`);
@@ -45,6 +42,12 @@ export function demographicsToUpdate(form, patient, today = localToday()) {
             || parsed.toISOString().slice(0, 10) !== birthDate || birthDate > today) {
             throw new Error("Enter a valid date of birth that is not in the future.");
         }
+    }
+
+    //     Age comes from the date of birth when there is one
+    const age = birthDate ? ageFromDob(birthDate, new Date(`${today}T00:00:00`)) : Number(form.age);
+    if (!birthDate && (String(form.age ?? "").trim() === "" || !Number.isInteger(age) || age < 0 || age > 150)) {
+        throw new Error("Age must be a whole number from 0 to 150.");
     }
 
     const email = text(form.email).trim();

@@ -24,7 +24,7 @@ test("demographic edits keep extra contacts and do not overwrite other sections"
 test("demographics validate whole ages, names, email, and real dates", () => {
     const good = demographicsToForm(patient);
     for (const age of ["", " ", "12oops", "1.5", "-1", "151"]) {
-        assert.throws(() => demographicsToUpdate({ ...good, age }, patient), /Age/);
+        assert.throws(() => demographicsToUpdate({ ...good, age, date_of_birth: "" }, patient), /Age/);
     }
     assert.throws(() => demographicsToUpdate({ ...good, first_name: " " }, patient), /names/);
     assert.throws(() => demographicsToUpdate({ ...good, email: "ana@" }, patient), /email/);
@@ -32,6 +32,9 @@ test("demographics validate whole ages, names, email, and real dates", () => {
         assert.throws(() => demographicsToUpdate({ ...good, date_of_birth }, patient, "2026-10-19"), /date of birth/);
     }
     assert.equal(demographicsToUpdate({ ...good, age: "0", date_of_birth: "", email: "" }, patient).age, 0);
+    // With a date of birth, the age is calculated from it and the typed age is ignored
+    assert.equal(demographicsToUpdate({ ...good, age: "99" }, patient, "2026-10-19").age, 38);
+    assert.equal(demographicsToUpdate({ ...good, age: "99" }, patient, "2026-05-19").age, 37);
 });
 
 test("empty optional fields do not create a fake emergency contact", () => {

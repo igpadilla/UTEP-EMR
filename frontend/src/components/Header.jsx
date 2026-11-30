@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { patientAge } from "../lib/age.js";
 import { logout } from "../services/auth.js";
 import {
     searchPatients,
@@ -320,7 +321,7 @@ export default function Header({ user, onNavigate, canUseLivePatients = false, h
                                                         )}
                                                     </div>
                                                     <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
-                                                        {p.age ? `${p.age}y` : ""}{p.sex ? ` · ${p.sex}` : ""}
+                                                        {patientAge(p) != null ? `${patientAge(p)}y` : ""}{p.sex ? ` · ${p.sex}` : ""}
                                                     </span>
                                                 </button>
                                             );

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { createPatient } from "../services/patientService";
 import TagSelector from "./TagSelector.jsx";
-import MedicationSelector from "./MedicationSelector.jsx";const EMPTY_FORM = {
+import MedicationSelector from "./MedicationSelector.jsx";
+import { ageFromDob } from "../lib/age.js";
+
+const EMPTY_FORM = {
   first_name: "",
   last_name: "",
   date_of_birth: "",
@@ -44,15 +47,11 @@ export default function PatientRegistrationForm( {onPatientCreated}){
                 phone: form.emergency_contact_phone
             };
 
-            const birthDate = new Date(form.date_of_birth);
-            const ageDiffMs = Date.now() - birthDate.getTime();
-            const calculatedAge = Math.abs(new Date(ageDiffMs).getUTCFullYear() - 1970);
-
             const patientData = {
                 first_name: form.first_name,
                 last_name: form.last_name,
                 date_of_birth: form.date_of_birth,
-                age: calculatedAge,
+                age: ageFromDob(form.date_of_birth),
                 sex: form.sex,
                 phone_number: form.phone_number,
                 email: form.email,
