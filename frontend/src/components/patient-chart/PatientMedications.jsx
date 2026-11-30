@@ -3,12 +3,18 @@ import MedicationSelector from "../MedicationSelector.jsx";
 import { medicationName, medicationDetails } from "../medicationDisplay.js";
 import { saveMedications } from "../../services/patientChartService.js";
 import PrescriptionAlertForm from "../PrescriptionAlertForm.jsx";
+import MedicationSafetyAlerts, { useMedicationSafety } from "../MedicationSafetyAlerts.jsx";
 
 
 export default function PatientMedications({ patient, canEdit, editing, onEdit, onCancel, onSaved }) {
     const [medications, setMedications] = useState([]);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const savedMedications = Array.isArray(patient.current_medications) ? patient.current_medications : [];
+    const allergies = Array.isArray(patient.allergies) ? patient.allergies : [];
+    // Safety check of the saved list, for everyone who can open the chart (students included).
+    // While editing, the selector runs its own check instead.
+    const safety = useMedicationSafety({ medications: editing ? [] : savedMedications.filter(Boolean), allergies });
 
     function beginEdit() {
         setMedications(Array.isArray(patient.current_medications) ? patient.current_medications : []);
@@ -38,7 +44,7 @@ export default function PatientMedications({ patient, canEdit, editing, onEdit, 
                 <form onSubmit={save}>
                     <fieldset disabled={saving}>
                         <legend className="chart-sr-only">Current medications</legend>
-                        <MedicationSelector value={medications} onChange={setMedications} />
+                        <MedicationSelector value={medications} onChange={setMedications} allergies={allergies} />
                     </fieldset>
                     {error && <p className="form-message form-message-error" role="alert">{error}</p>}
                     <div className="chart-actions">
@@ -79,6 +85,8 @@ export default function PatientMedications({ patient, canEdit, editing, onEdit, 
                 ) : (
                     <p className="chart-muted">No medications recorded.</p>
                 )}
+                <MedicationSafetyAlerts status={safety.status} alerts={safety.alerts}
+                    emptyText="No interactions, allergy conflicts, duplicates or dose problems found." />
             </div>
             {canEdit && patient.id && <PrescriptionAlertForm key={patient.id} patient={patient} />}
         </section>

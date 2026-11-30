@@ -1,0 +1,16 @@
+.med-safety { margin-top: 0.75rem; }
+.med-safety-note { font-size: 0.8rem; color: #64748b; margin: 0.4rem 0 0; }
+.med-safety-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.med-safety-alert { border: 1px solid var(--med-safety-border); border-left-width: 4px; border-radius: 6px;
+    background: var(--med-safety-bg); padding: 0.6rem 0.75rem; font-size: 0.85rem; }
+.med-safety-meta { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.25rem; }
+.med-safety-badge { background: var(--med-safety-badge); color: #fff; font-size: 0.7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.03em; padding: 0.1rem 0.45rem; border-radius: 4px; }
+.med-safety-type { font-size: 0.75rem; font-weight: 600; color: #475569; }
+.med-safety-drugs { font-size: 0.75rem; color: #64748b; }
+.med-safety-title { font-weight: 600; color: var(--med-safety-title); margin: 0 0 0.2rem; }
+.med-safety-text { color: #334155; margin: 0 0 0.2rem; }
+.med-safety-contraindicated { --med-safety-bg: #fef2f2; --med-safety-border: #ef4444; --med-safety-badge: #dc2626; --med-safety-title: #991b1b; }
+.med-safety-major { --med-safety-bg: #fff7ed; --med-safety-border: #f97316; --med-safety-badge: #c2410c; --med-safety-title: #9a3412; }
+.med-safety-moderate { --med-safety-bg: #fefce8; --med-safety-border: #eab308; --med-safety-badge: #a16207; --med-safety-title: #854d0e; }
+.med-safety-minor { --med-safety-bg: #eff6ff; --med-safety-border: #60a5fa; --med-safety-badge: #2563eb; --med-safety-title: #1e40af; }
