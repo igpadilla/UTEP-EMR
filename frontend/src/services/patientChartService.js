@@ -8,13 +8,15 @@ const PATIENT_FIELDS = "id, first_name, last_name, age, sex, date_of_birth, occu
 export async function loadPatientChart({ patientId, caseId }) {
     if (caseId) {
         const { data, error } = await supabase.from("assigned_cases")
-            .select("patient_snapshot, encounter_status, due_date, assignment_notes, instructor_feedback, chart_annotations, score, max_score")
+            .select("patient_snapshot, encounter_status, due_date, assignment_notes, instructor_feedback, chart_annotations, score, max_score, courses ( vital_range_warnings )")
             .eq("id", caseId).single();
         if (error || !data?.patient_snapshot || typeof data.patient_snapshot !== "object" || Array.isArray(data.patient_snapshot)) {
             throw new Error("Could not load this case chart. Try again or go back to the case list.");
         }
         logRecordView("assigned_cases", caseId);
-        const { patient_snapshot, ...caseInfo } = data;
+        const { patient_snapshot, courses, ...caseInfo } = data;
+        // Case charts flag vitals only when the course turned range warnings on (off by default).
+        caseInfo.vital_range_warnings = courses?.vital_range_warnings === true;
         return { patient: patient_snapshot, caseStatus: data.encounter_status, caseInfo };
     }
 

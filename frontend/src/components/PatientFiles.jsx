@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {supabase} from '../supabase.js';
 import {parsePatientFile, downloadPatientFile} from '../lib/patientFiles.js';
+import {logPatientExport} from '../services/auditService.js';
 
 export default function PatientFiles({patients, onImported}) {
     const [rows,setRows] = useState([]), [errors,setErrors] = useState([]), [busy,setBusy] = useState(false), [notice,setNotice] = useState('');
@@ -19,6 +20,14 @@ export default function PatientFiles({patients, onImported}) {
         catch { setErrors(['Could not read this file. Choose it again.']); }
         finally { setBusy(false); event.target.value = ''; }
     }
+    // HIPAA: the export is logged before the file is created; no log, no file.
+    async function exportPatients(format) {
+        if (busy) return;
+        setBusy(true); setErrors([]); setNotice('');
+        try { await logPatientExport(format, patients.length); downloadPatientFile(patients, format); }
+        catch (error) { setErrors([error.message]); }
+        finally { setBusy(false); }
+    }
     async function save() {
         if (busy || !rows.length || errors.length) return;
         setBusy(true); setErrors([]); setNotice('');
@@ -33,8 +42,8 @@ export default function PatientFiles({patients, onImported}) {
         <summary>Patient files (CSV/XML)</summary>
         <p>Import new patient records or export the registry. Imports create new records and do not overwrite existing patients.</p>
         <div className="chart-actions">
-            <button type="button" className="secondary-action-button" disabled={busy || !patients.length} onClick={()=>downloadPatientFile(patients,'csv')}>Export patients as CSV</button>
-            <button type="button" className="secondary-action-button" disabled={busy || !patients.length} onClick={()=>downloadPatientFile(patients,'xml')}>Export patients as XML</button>
+            <button type="button" className="secondary-action-button" disabled={busy || !patients.length} onClick={()=>exportPatients('csv')}>Export patients as CSV</button>
+            <button type="button" className="secondary-action-button" disabled={busy || !patients.length} onClick={()=>exportPatients('xml')}>Export patients as XML</button>
             <button type="button" className="secondary-action-button" onClick={()=>downloadPatientFile([{first_name:'Demo',last_name:'Patient',age:30}],'csv')}>Download CSV example</button>
             <button type="button" className="secondary-action-button" onClick={()=>downloadPatientFile([{first_name:'Demo',last_name:'Patient',age:30}],'xml')}>Download XML example</button>
         </div>

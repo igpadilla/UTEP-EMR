@@ -517,6 +517,14 @@ export default function App() {
                     user={user}
                     onNavigate={navigate}
                     canUseLivePatients={liveAccess.read}
+                    hideSearch={page === "courses" || page === "studentCourses"}
+                    courseId={
+                        page === "courseDetail"
+                            ? nav.id
+                            : page === "studentCourseDetail"
+                                ? (nav.course?.id ?? nav.id)
+                                : null
+                    }
                 />
                 {accountWarning && (
                     <div className="px-6 py-2 bg-amber-50/60 border-b border-amber-200 text-xs text-amber-900" role="status">

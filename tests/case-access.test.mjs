@@ -531,11 +531,113 @@ test("patient changes are written to the PHI audit log, which only admins read a
 
         assert.equal((await as(db, TEACHER, `select 1 from phi_audit_log`)).length, 0);
         // The admin screen reads names, filters by person or patient, and refuses non-admins.
-        const rows = await as(db, ADMIN, `select * from get_phi_audit_log(p_search => 'Doe', p_action => 'UPDATE')`);
+        const rows = await as(db, ADMIN, `select * from get_phi_audit_log(p_patient => 'Doe', p_action => 'UPDATE')`);
         assert.ok(rows.length > 0 && rows.every((row) => row.patient === "John Doe" && row.action === "UPDATE"));
         await assert.rejects(as(db, TEACHER, `select * from get_phi_audit_log()`), /Only admins/);
         await assert.rejects(as(db, ADMIN, `delete from phi_audit_log`), /permission denied/);
         await assert.rejects(as(db, ADMIN, `update phi_audit_log set actor_id = null`), /permission denied/);
+    } finally {
+        await db.close();
+    }
+});
+
+test("audit entries record where they came from, exports, case-copy patients, templates and enrollments", async () => {
+    const db = await setup();
+    const LINKED_TEMPLATE = "10000000-0000-4000-8000-000000000007";
+    const LINKED_CASE = "20000000-0000-4000-8000-000000000008";
+    try {
+        // The API passes the caller's IP and browser in request.headers.
+        await db.exec(`select set_config('request.headers', '{"x-forwarded-for":"203.0.113.7, 10.0.0.1","user-agent":"TestBrowser/1.0"}', false)`);
+        await as(db, TEACHER, `select log_record_view('patients', '${PATIENT}')`);
+        await as(db, TEACHER, `update patients set age = 47 where id = '${PATIENT}'`);
+        for (const entry of await as(db, ADMIN, `select * from phi_audit_log where table_name = 'patients' and action in ('VIEW', 'UPDATE')`)) {
+            assert.equal(entry.ip_address, "203.0.113.7");
+            assert.equal(entry.user_agent, "TestBrowser/1.0");
+        }
+        await db.exec(`select set_config('request.headers', '', false)`);
+
+        // Patient file exports are logged with the format and count; students cannot log or export.
+        await as(db, TEACHER, `select log_patient_export('csv', 12)`);
+        const [exported] = await as(db, ADMIN, `select * from phi_audit_log where action = 'EXPORT'`);
+        assert.equal(exported.actor_id, TEACHER);
+        assert.equal(exported.details, "CSV file, 12 patient record(s)");
+        await assert.rejects(as(db, NURSE_STUDENT, `select log_patient_export('csv', 1)`), /Only staff/);
+        await assert.rejects(as(db, TEACHER, `select log_patient_export('pdf', 1)`), /Cannot log/);
+
+        // Case copies built from a patient are logged against that patient.
+        await as(db, TEACHER, `insert into patient_templates(id, instructor_id, first_name, last_name, age, chief_complaint, patient_id)
+            values ('${LINKED_TEMPLATE}','${TEACHER}','John','Doe',45,'cough','${PATIENT}')`);
+        await as(db, TEACHER, `insert into assigned_cases(id, template_id, student_id, assigned_by, course_id, patient_snapshot)
+            values ('${LINKED_CASE}','${LINKED_TEMPLATE}','${NURSE_STUDENT}','${TEACHER}','${NURSING_COURSE}','{"chief_complaint":"cough"}')`);
+        await as(db, TEACHER, `select log_record_view('assigned_cases', '${LINKED_CASE}')`);
+        const caseEntries = await as(db, ADMIN, `select action, patient_id from phi_audit_log where table_name = 'assigned_cases' and record_id = '${LINKED_CASE}'`);
+        assert.deepEqual(caseEntries.map((e) => e.action).sort(), ["INSERT", "VIEW"]);
+        assert.ok(caseEntries.every((e) => e.patient_id === PATIENT));
+
+        // Template changes and enrollment changes are audited; enrollments name the student.
+        assert.equal((await as(db, ADMIN, `select 1 from phi_audit_log where table_name = 'patient_templates' and record_id = '${LINKED_TEMPLATE}' and patient_id = '${PATIENT}'`)).length, 1);
+        await db.exec(`delete from course_enrollments where student_id = '${PT_STUDENT}'`);
+        const [unenrolled] = await as(db, ADMIN, `select * from phi_audit_log where table_name = 'course_enrollments' and action = 'DELETE'`);
+        assert.equal(unenrolled.record_id, PT_STUDENT);
+    } finally {
+        await db.close();
+    }
+});
+
+test("admins search the audit log by person, patient, action, record type and date range, one page at a time", async () => {
+    const db = await setup();
+    const page = (args) => as(db, ADMIN, `select * from get_phi_audit_log(${args})`);
+    try {
+        await db.exec(`update profiles set first_name = 'Tina', last_name = 'Teacher' where user_id = '${TEACHER}';
+                       update profiles set first_name = 'Ned', last_name = 'Nurse' where user_id = '${NURSE_STUDENT}';
+                       insert into patients(id, first_name, last_name, age) values ('40000000-0000-4000-8000-000000000009','Ana','Smith',30);`);
+        for (let i = 0; i < 5; i++) await as(db, TEACHER, `select log_record_view('patients', '${PATIENT}')`);
+        await as(db, TEACHER, `select log_record_view('patients', '40000000-0000-4000-8000-000000000009')`);
+        await as(db, TEACHER, `select log_patient_export('xml', 2)`);
+        // An old entry outside the date range.
+        await db.exec(`insert into phi_audit_log(occurred_at, actor_id, action, table_name, record_id, patient_id)
+            values ('2020-01-01', '${TEACHER}', 'VIEW', 'patients', '${PATIENT}', '${PATIENT}')`);
+
+        const doeViews = await page(`p_who => 'tina', p_patient => 'doe', p_action => 'VIEW'`);
+        assert.equal(doeViews.length, 6);
+        assert.ok(doeViews.every((r) => r.who === "Tina Teacher" && r.patient === "John Doe" && r.record === "Patient record"));
+        assert.equal((await page(`p_patient => 'doe', p_action => 'VIEW', p_from => now() - interval '1 day', p_to => now() + interval '1 minute'`)).length, 5);
+        assert.equal((await page(`p_record => 'patients', p_action => 'EXPORT'`))[0].details, "XML file, 2 patient record(s)");
+        assert.equal((await page(`p_who => 'nobody by this name'`)).length, 0);
+
+        // Paging: 2 per page over the 6 Doe views gives 3 pages; has_more is false only on the last.
+        const pages = [];
+        for (let n = 1; n <= 3; n++) pages.push(await page(`p_patient => 'doe', p_action => 'VIEW', p_page => ${n}, p_page_size => 2`));
+        assert.deepEqual(pages.map((p) => [p.length, p[0].has_more]), [[2, true], [2, true], [2, false]]);
+        assert.equal(new Set(pages.flat().map((r) => r.id)).size, 6);
+
+        await assert.rejects(as(db, TEACHER, `select * from get_phi_audit_log()`), /Only admins/);
+    } finally {
+        await db.close();
+    }
+});
+
+test("admins see Supabase sign-in activity without token refreshes", async () => {
+    const db = await setup();
+    try {
+        // Without Supabase Auth's own table (as in these tests) the list is just empty.
+        assert.equal((await as(db, ADMIN, `select * from get_auth_audit_log()`)).length, 0);
+
+        await db.exec(`create table auth.audit_log_entries(instance_id uuid, id uuid, payload json, created_at timestamptz, ip_address varchar(64));
+            update profiles set first_name = 'Tina', last_name = 'Teacher' where user_id = '${TEACHER}';
+            insert into auth.audit_log_entries values
+                (null, gen_random_uuid(), '{"action":"login","actor_id":"${TEACHER}","actor_username":"t@x"}', now() - interval '3 minutes', '203.0.113.7'),
+                (null, gen_random_uuid(), '{"action":"token_refreshed","actor_id":"${TEACHER}","actor_username":"t@x"}', now() - interval '2 minutes', '203.0.113.7'),
+                (null, gen_random_uuid(), '{"action":"logout","actor_id":"${TEACHER}","actor_username":"t@x"}', now() - interval '1 minute', '203.0.113.7'),
+                (null, gen_random_uuid(), '{"action":"login","actor_id":"${NURSE_STUDENT}","actor_username":"n@x"}', now(), '198.51.100.2');`);
+
+        const all = await as(db, ADMIN, `select * from get_auth_audit_log()`);
+        assert.deepEqual(all.map((r) => r.event), ["login", "logout", "login"]);
+        const tina = await as(db, ADMIN, `select * from get_auth_audit_log(p_who => 'tina')`);
+        assert.deepEqual(tina.map((r) => [r.who, r.event, r.ip_address]), [["Tina Teacher", "logout", "203.0.113.7"], ["Tina Teacher", "login", "203.0.113.7"]]);
+        assert.equal((await as(db, ADMIN, `select * from get_auth_audit_log(p_event => 'token_refreshed')`)).length, 1);
+        assert.equal((await as(db, ADMIN, `select * from get_auth_audit_log(p_who => 'n@x')`))[0].email, "n@x");
+        await assert.rejects(as(db, TEACHER, `select * from get_auth_audit_log()`), /Only admins/);
     } finally {
         await db.close();
     }
@@ -599,6 +701,26 @@ test("signed clinical notes are immutable; students can only append addendums fo
         );
         assert.equal(updated.encounter_status, "pending review");
         assert.equal(updated.addendums.length, 2);
+    } finally {
+        await db.close();
+    }
+});
+
+test("vital range warnings are off by default and only the course's instructor or an admin can turn them on", async () => {
+    const db = await setup();
+    try {
+        const read = async (user) => (await as(db, user, `select vital_range_warnings as enabled from courses where id = '${NURSING_COURSE}'`))[0].enabled;
+        assert.equal(await read(NURSE_STUDENT), false);
+
+        // A student and another instructor cannot change it.
+        assert.equal((await as(db, NURSE_STUDENT, `update courses set vital_range_warnings = true where id = '${NURSING_COURSE}' returning id`)).length, 0);
+        assert.equal((await as(db, OTHER_TEACHER, `update courses set vital_range_warnings = true where id = '${NURSING_COURSE}' returning id`)).length, 0);
+        assert.equal(await read(ADMIN), false);
+
+        await as(db, TEACHER, `update courses set vital_range_warnings = true where id = '${NURSING_COURSE}'`);
+        assert.equal(await read(NURSE_STUDENT), true);   // the student's case chart can read it
+        await as(db, ADMIN, `update courses set vital_range_warnings = false where id = '${NURSING_COURSE}'`);
+        assert.equal(await read(NURSE_STUDENT), false);
     } finally {
         await db.close();
     }

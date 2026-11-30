@@ -64,6 +64,7 @@ try {
         const request = route.request(), url = new URL(request.url());
         const reply = (data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
         if (url.pathname.endsWith('/rpc/has_permission')) return reply(true);
+        if (url.pathname.endsWith('/rpc/log_record_view')) return reply(null);
         if (url.pathname.endsWith('/simulation_participants')) return reply([]);
         if (['course_announcements','simulations'].some((table)=>url.pathname.endsWith(`/${table}`))) return reply([]);
         if (url.pathname.endsWith('/rpc/get_course_student_emails')) return reply(roster.map((row)=>({user_id:row.user_id,email:row.email})));

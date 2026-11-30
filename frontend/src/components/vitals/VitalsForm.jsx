@@ -33,7 +33,8 @@ const GROUPS = [
 ];
 
 // `correcting` is optional: pass an existing set to correct it instead of recording a new one.
-export default function VitalsForm({ owner, correcting, onSaved, onCancel }) {
+// `showRanges` off keeps the impossible-value checks but drops High / Low / Critical and "Within range".
+export default function VitalsForm({ owner, correcting, onSaved, onCancel, showRanges = true }) {
     const [form, setForm] = useState(correcting ? valuesFrom(correcting) : {});
     const [measuredAt, setMeasuredAt] = useState(toLocalInput(correcting ? new Date(correcting.measured_at) : new Date()));
     const [reason, setReason] = useState("");
@@ -59,11 +60,11 @@ export default function VitalsForm({ owner, correcting, onSaved, onCancel }) {
     const checks = FIELDS.map(([name, label, min, max]) => {
         const value = checked[name] ?? "";
         const impossible = value !== "" && (Number(value) < min || Number(value) > max);
-        const flag = impossible ? "" : getFlag(name, value);
+        const flag = impossible || !showRanges ? "" : getFlag(name, value);
         let message = "";
         if (impossible) message = `Not a possible value (${min}-${max})`;
         else if (flag) message = FLAG_MESSAGES[flag];
-        else if (value !== "") message = "Within range";
+        else if (value !== "" && showRanges) message = "Within range";
         return { name, label, min, max, value, impossible, flag, message };
     });
     const checkFor = Object.fromEntries(checks.map((c) => [c.name, c]));
@@ -181,8 +182,8 @@ export default function VitalsForm({ owner, correcting, onSaved, onCancel }) {
                             <div className="vitals-field">
                                 <span className="vitals-field-label">BMI (calculated)</span>
                                 <span className="vitals-bmi">{bmi ?? "—"} <small>kg/m²</small></span>
-                                <span className={`vitals-message ${getFlag("bmi", bmi) ? "vitals-message-high" : ""}`}>
-                                    {bmi === null ? "Needs weight and height" : getFlag("bmi", bmi) ? "Outside 18.5-24.9" : "Within range"}
+                                <span className={`vitals-message ${showRanges && getFlag("bmi", bmi) ? "vitals-message-high" : ""}`}>
+                                    {bmi === null ? "Needs weight and height" : !showRanges ? "" : getFlag("bmi", bmi) ? "Outside 18.5-24.9" : "Within range"}
                                 </span>
                             </div>
                         )}
@@ -221,7 +222,7 @@ export default function VitalsForm({ owner, correcting, onSaved, onCancel }) {
                         ))}
                     </ul>
                 ) : (
-                    <p className="vitals-subtitle">No flagged values.</p>
+                    <p className="vitals-subtitle">{showRanges ? "No flagged values." : "No impossible values."}</p>
                 )}
 
                 <p className="vitals-check-note">

@@ -54,12 +54,37 @@ export function logRecordView(table, id) {
         .then(({ error }) => { if (error) console.error("Could not log record view"); });
 }
 
-// Admin screen: one page (50 rows) of the HIPAA audit log, with names filled in.
-export async function getPhiAuditLog({ search = "", action = "", from = "", to = "", page = 1 }) {
+// HIPAA: record a patient file download. Awaited, so the file is only created once the export is logged.
+export async function logPatientExport(format, count) {
+    const { error } = await supabase.rpc("log_patient_export", { p_format: format, p_count: count });
+    if (error) throw new Error("Could not record this export, so the file was not created. Try again.");
+}
+
+// Local calendar dates (YYYY-MM-DD) become the start of "from" and the start of the day after "to".
+function dayRange(from, to) {
+    const start = from ? new Date(`${from}T00:00:00`) : null;
+    const end = to ? new Date(`${to}T00:00:00`) : null;
+    if (end) end.setDate(end.getDate() + 1);
+    return { p_from: start?.toISOString() ?? null, p_to: end?.toISOString() ?? null };
+}
+
+// Admin screen: one page of the HIPAA audit log, filtered field by field, with names filled in.
+export async function getPhiAuditLog({ who = "", patient = "", action = "", record = "", from = "", to = "", page = 1, pageSize = 50 }) {
     const { data, error } = await supabase.rpc("get_phi_audit_log", {
-        p_search: search.trim() || null, p_action: action || null,
-        p_from: from || null, p_to: to || null, p_page: page,
+        p_who: who.trim() || null, p_patient: patient.trim() || null,
+        p_action: action || null, p_record: record || null,
+        ...dayRange(from, to), p_page: page, p_page_size: pageSize,
     });
     if (error) throw new Error("Could not load the audit log.");
-    return { rows: data ?? [], total: data?.[0]?.total_count ?? 0 };
+    return { rows: data ?? [], hasMore: Boolean(data?.[0]?.has_more) };
+}
+
+// Admin screen: one page of Supabase sign-in activity (sign-ins, sign-outs, password and account changes).
+export async function getAuthAuditLog({ who = "", event = "", from = "", to = "", page = 1, pageSize = 50 }) {
+    const { data, error } = await supabase.rpc("get_auth_audit_log", {
+        p_who: who.trim() || null, p_event: event || null,
+        ...dayRange(from, to), p_page: page, p_page_size: pageSize,
+    });
+    if (error) throw new Error("Could not load sign-in activity.");
+    return { rows: data ?? [], hasMore: Boolean(data?.[0]?.has_more) };
 }

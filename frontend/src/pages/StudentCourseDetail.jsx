@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { getMyCourseCases, getCourseAnnouncements } from "../services/instructorService.js";
 import { getMyActiveSimulations, getOpenLobbiesForCourse, getMyLobbyMembership, joinSimLobby, getMySimsForCourse, getMySimSummary, getMySimGradesForCourse } from "../services/simulationService.js";
 import StudentCases from "./StudentCases.jsx";
+import { formatFullName, formatInitials } from "../lib/formatName.js";
 
 const DISCIPLINE_BANNERS = {
     pharmacy: "linear-gradient(135deg, #0369a1 0%, #0891b2 100%)",
@@ -168,9 +169,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
     const instructor = course.profiles;
     const banner = DISCIPLINE_BANNERS[course.discipline] ?? DEFAULT_BANNER;
     const abbr = course.discipline ? (DISCIPLINE_ABBR[course.discipline] ?? course.discipline) : null;
-    const initials = instructor
-        ? `${instructor.first_name?.[0] ?? ""}${instructor.last_name?.[0] ?? ""}`.toUpperCase()
-        : "?";
+    const initials = formatInitials(instructor);
 
     const completed = cases.filter((c) => c.encounter_status === "completed").length;
     const needsRevision = cases.filter((c) => c.encounter_status === "revision_requested").length;
@@ -226,7 +225,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                         </div>
                         <div>
                             <div style={{ fontWeight: 600, fontSize: "0.8rem", color: "var(--text)" }}>
-                                {instructor ? `${instructor.first_name} ${instructor.last_name}` : "—"}
+                                {formatFullName(instructor)}
                             </div>
                             <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                                 Instructor
@@ -410,7 +409,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                     <div className="course-detail-meta-row">
                                         <span className="course-detail-meta-label">Instructor</span>
                                         <span className="course-detail-meta-value">
-                                            {instructor ? `${instructor.first_name} ${instructor.last_name}` : "—"}
+                                            {formatFullName(instructor)}
                                         </span>
                                     </div>
                                 </div>
@@ -792,7 +791,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                                 {a.title}
                                             </div>
                                             <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginBottom: "0.6rem" }}>
-                                                {a.profiles ? `${a.profiles.first_name} ${a.profiles.last_name}` : "Instructor"} · {formatDate(a.created_at)}
+                                                {formatFullName(a.profiles, "Instructor")} · {formatDate(a.created_at)}
                                             </div>
                                             <p style={{ fontSize: "0.875rem", color: "var(--text)", margin: 0, whiteSpace: "pre-wrap" }}>
                                                 {a.body}

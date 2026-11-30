@@ -1,16 +1,27 @@
 import { useState } from "react";
 import medicines from "../data/medicines.json";
 import { medicationName, medicationDetails } from "./medicationDisplay.js";
+import MedicationSafetyAlerts, { useMedicationSafety } from "./MedicationSafetyAlerts.jsx";
 
 const FREQUENCIES = [1, 2, 3, 4];
 
-export default function MedicationSelector({ value = [], onChange }) {
+// `allergies` (the patient's) are included in the safety check; alerts are advice and never block adding.
+export default function MedicationSelector({ value = [], onChange, allergies = [] }) {
     // value: array of { medicine, dosage, frequency }
     const safeValue = Array.isArray(value) ? value : [];
+    const safeAllergies = Array.isArray(allergies) ? allergies : [];
+
     const [selected, setSelected] = useState(null); // medicine object
     const [dosage, setDosage] = useState("");
     const [frequency, setFrequency] = useState(1);
     const [dosageError, setDosageError] = useState("");
+
+    // The medication being added counts too, so an alert can show before it is added.
+    const parsedDosage = parseFloat(dosage);
+    const candidate = selected
+        ? { medicine: selected, dosage: Number.isFinite(parsedDosage) ? parsedDosage : undefined, frequency }
+        : null;
+    const safety = useMedicationSafety({ medications: safeValue, candidate, allergies: safeAllergies });
 
     function handleSelect(med) {
         setSelected(med);
@@ -27,8 +38,6 @@ export default function MedicationSelector({ value = [], onChange }) {
             return;
         }
 
-        // TODO: Add drug validation before allowing combinations.
-        // For now, any medicine from the approved list can be added and mixed with any other medicine.
         onChange([...safeValue, { medicine: selected, dosage: d, frequency }]);
         setSelected(null);
         setDosage("");
@@ -64,12 +73,6 @@ export default function MedicationSelector({ value = [], onChange }) {
                 </div>
             )}
 
-            {/*
-              * DEMO PURPOSES ONLY
-              * This medication selector currently allows any combination of medicines.
-              * Future implementations will include drug interaction checks and
-              * rules for mixing medications (contraindications, dosage conflicts, etc.).
-              */}
             <select
                 value={selected?.id ?? ""}
                 onChange={(e) => {
@@ -130,6 +133,8 @@ export default function MedicationSelector({ value = [], onChange }) {
             {dosageError && (
                 <p style={{ color: "red", fontSize: "0.85rem", marginTop: "0.25rem" }}>{dosageError}</p>
             )}
+
+            <MedicationSafetyAlerts status={safety.status} alerts={safety.alerts} />
         </div>
     );
 }
@@ -154,4 +159,3 @@ const removeStyle = {
     fontSize: "0.85rem",
     padding: "0 0.2rem",
 };
-

@@ -5,7 +5,10 @@
     "dev": "node scripts/dev-shared.mjs",
     "dev:local": "node scripts/dev.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:ui": "node tests/browser-smoke.mjs && node tests/patient-chart-browser.mjs && node tests/patient-portal-browser.mjs && node tests/patient-files-browser.mjs"
+    "test:ui": "node tests/browser-smoke.mjs && node tests/patient-chart-browser.mjs && node tests/patient-portal-browser.mjs && node tests/patient-files-browser.mjs && node tests/medication-safety-browser.mjs",
+    "test:live": "node tests/e2e-live.mjs",
+    "test:flows": "node tests/e2e-flows.mjs",
+    "test:flows:ui": "E2E_SETUP=ui node tests/e2e-flows.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.10",
