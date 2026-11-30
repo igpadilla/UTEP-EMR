@@ -15,3 +15,12 @@ export function ageFromDob(dob, today = new Date()) {
 export function patientAge(patient) {
     return ageFromDob(patient?.date_of_birth) ?? patient?.age ?? null;
 }
+
+
+// A "YYYY-MM-DD" date of birth as "Mar 14, 1958". Returns the value unchanged when it is not a date.
+export function formatDob(dob) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob ?? "");
+    if (!match) return dob || null;
+    const [year, month, day] = match.slice(1).map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}

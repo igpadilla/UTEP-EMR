@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createPatientFromChart, saveDemographics } from "../../services/patientChartService.js";
 import { demographicsToForm, localToday } from "./patientChartForm.js";
-import { ageFromDob, patientAge } from "../../lib/age.js";
+import { ageFromDob, formatDob, patientAge } from "../../lib/age.js";
 
 
 function Detail({ label, value }) {
@@ -134,7 +134,7 @@ export default function PatientDemographics({ patient, canEdit, editing, onEdit,
                     <Detail label="First name" value={patient.first_name} />
                     <Detail label="Last name" value={patient.last_name} />
                     <Detail label="Age" value={patientAge(patient)} />
-                    <Detail label="Date of birth" value={patient.date_of_birth} />
+                    <Detail label="Date of birth" value={formatDob(patient.date_of_birth)} />
                     <Detail label="Sex" value={patient.sex} />
                     <Detail label="Occupation" value={patient.occupation} />
                 </dl>

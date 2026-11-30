@@ -13,7 +13,7 @@ import PatientVisits from "../components/patient-chart/PatientVisits.jsx";
 import { patientList } from "../components/patient-chart/patientChartForm.js";
 import { archivePatient, loadPatientChart } from "../services/patientChartService.js";
 import NotesPanel from "../components/NotesPanel.jsx";
-import { patientAge } from "../lib/age.js";
+import { formatDob, patientAge } from "../lib/age.js";
 import "./PatientChart.css";
 
 const EDITABLE_STATUSES = ["not started", "in progress", "revision_requested"];
@@ -174,7 +174,7 @@ export default function PatientChart({
                         </h1>
                         <p className="chart-banner-details">
                             {patientAge(patient) == null ? "Age not recorded" : `${patientAge(patient)} y`} · {patient.sex || "Sex not recorded"}
-                            {patient.date_of_birth && ` · DOB ${patient.date_of_birth}`}
+                            {patient.date_of_birth && ` · DOB ${formatDob(patient.date_of_birth)}`}
                         </p>
                     </div>
                     <div className="chart-banner-right">
