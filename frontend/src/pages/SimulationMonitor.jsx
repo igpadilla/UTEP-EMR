@@ -9,6 +9,8 @@ import {
     updateScriptProgress,
     subscribeToSimulation,
 } from "../services/simulationService.js";
+import "../components/simulation/simulation.css";
+import "./SimulationMonitor.css";
 
 const STATUS_COLS = ["expected", "checked_in", "in_progress", "med_complete", "discharged", "cancelled"];
 const STATUS_LABEL = {
@@ -28,9 +30,10 @@ const STATUS_COLOR = {
     cancelled: "#fee2e2",
 };
 
-function elapsed(from) {
+function elapsed(from, end) {
     if (!from) return null;
-    const secs = Math.floor((Date.now() - new Date(from).getTime()) / 1000);
+    const endMs = end ? new Date(end).getTime() : Date.now();
+    const secs = Math.floor((endMs - new Date(from).getTime()) / 1000);
     const m = Math.floor(secs / 60), s = secs % 60;
     return `${m}:${String(s).padStart(2, "0")}`;
 }
@@ -41,7 +44,7 @@ function patientName(enc) {
     return `${t.first_name} ${t.last_name}`;
 }
 
-export default function SimulationMonitor({ simId, courseId, courseName, onNavigate }) {
+export default function SimulationMonitor({ simId, courseId, courseName, onNavigate, canManage = false }) {
     const [sim, setSim] = useState(null);
     const [encounters, setEncounters] = useState([]);
     const [events, setEvents] = useState([]);
@@ -51,6 +54,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
     const [confirmStop, setConfirmStop] = useState(false);
     const [stopping, setStopping] = useState(false);
     const [switching, setSwitching] = useState(false);
+    const [selectedEnc, setSelectedEnc] = useState(null);
     const [error, setError] = useState("");
     const unsubRef = useRef(null);
 
@@ -75,7 +79,13 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
         });
         load();
         unsubRef.current = subscribeToSimulation(simId, load);
-        const ticker = setInterval(() => setNow(Date.now()), 1000);
+        const ticker = setInterval(() => {
+            setSim(prev => {
+                if (prev?.status === "ended") clearInterval(ticker);
+                return prev;
+            });
+            setNow(Date.now());
+        }, 1000);
         return () => {
             unsubRef.current?.();
             clearInterval(ticker);
@@ -138,7 +148,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
     }, {});
 
     const myActorEncounters = currentUserId
-        ? encounters.filter(e => e.actor?.user_id === currentUserId)
+        ? encounters.filter(e => e.actor?.user_id === currentUserId && e.round === sim?.current_round)
         : [];
 
     return (
@@ -164,7 +174,12 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                 ⏱ {timeLeftLabel}
                             </span>
                         )}
-                        {isActive && sim?.sim_type === "lobby" && sim?.current_round === 1 && (
+                        {isActive && sim?.sim_type === "lobby" && sim?.current_round > 1 && (
+                            <span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "0.4rem 0.9rem", borderRadius: "6px", fontWeight: 600, fontSize: "0.875rem" }}>
+                                Round {sim.current_round}
+                            </span>
+                        )}
+                        {canManage && isActive && sim?.sim_type === "lobby" && (sim?.current_round ?? 1) < (sim?.sim_format === "full" ? 3 : 2) && (
                             <button type="button"
                                 style={{
                                     background: "#2563eb", color: "#fff", border: "none",
@@ -173,15 +188,10 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                 }}
                                 onClick={handleSwitchRound}
                                 disabled={switching}>
-                                {switching ? "Switching…" : "Switch Roles →"}
+                                {switching ? "Switching…" : `Switch Roles → Round ${(sim?.current_round ?? 1) + 1}`}
                             </button>
                         )}
-                        {isActive && sim?.sim_type === "lobby" && sim?.current_round > 1 && (
-                            <span style={{ background: "#eff6ff", color: "#1d4ed8", padding: "0.4rem 0.9rem", borderRadius: "6px", fontWeight: 600, fontSize: "0.875rem" }}>
-                                Round {sim.current_round}
-                            </span>
-                        )}
-                        {isActive && (
+                        {canManage && isActive && (
                             <button type="button"
                                 style={{
                                     background: "#dc2626", color: "#fff", border: "none",
@@ -264,11 +274,9 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                     const frontDesk = enc.front_desk ? `${enc.front_desk.first_name} ${enc.front_desk.last_name}` : null;
                                     const medStudent = enc.med_student ? `${enc.med_student.first_name} ${enc.med_student.last_name}` : null;
                                     return (
-                                        <div key={enc.id} style={{
-                                            background: "#fff", borderRadius: "6px",
-                                            padding: "0.6rem 0.75rem", marginBottom: "0.5rem",
-                                            border: "1px solid var(--border)", fontSize: "0.8rem"
-                                        }}>
+                                        <div key={enc.id}
+                                            onClick={() => canManage && setSelectedEnc(enc)}
+                                            className={`monitor-card ${canManage ? "monitor-card--clickable" : ""}`}>
                                             <div style={{ fontWeight: 600 }}>{patientName(enc)}</div>
                                             {enc.scheduled_time && (
                                                 <div style={{ color: "var(--text-muted)" }}>
@@ -277,7 +285,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                             )}
                                             {enc.checked_in_at && status !== "expected" && (
                                                 <div style={{ color: "var(--text-muted)" }}>
-                                                    +{elapsed(enc.checked_in_at)}
+                                                    +{elapsed(enc.checked_in_at, enc.discharged_at ?? sim?.ended_at)}
                                                 </div>
                                             )}
                                             {actor && (
@@ -357,6 +365,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                             const progress = Array.isArray(enc.script_progress) ? enc.script_progress : [];
                             const doneCount = checks.filter(c => progress.includes(c.id)).length;
                             const pt = enc.patient_templates;
+                            const narrative = script.narrative?.trim() || pt?.patient_script;
                             return (
                                 <section key={enc.id} className="course-detail-section">
                                     <div style={{ padding: "0.6rem 1rem", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -378,12 +387,12 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                         )}
                                     </div>
                                     <div style={{ padding: "0.75rem 1rem" }}>
-                                        {script.narrative?.trim() && (
+                                        {narrative && (
                                             <p style={{
                                                 margin: "0 0 0.75rem", fontSize: "0.8rem", lineHeight: 1.5,
                                                 whiteSpace: "pre-wrap", color: "var(--text)"
                                             }}>
-                                                {script.narrative}
+                                                {narrative}
                                             </p>
                                         )}
                                         {checks.length > 0 && (
@@ -418,7 +427,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                                 })}
                                             </div>
                                         )}
-                                        {!script.narrative?.trim() && checks.length === 0 && (
+                                        {!narrative && checks.length === 0 && (
                                             <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-muted)" }}>No script provided.</p>
                                         )}
                                     </div>
@@ -429,6 +438,81 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                 )}
 
                 </div>{/* end grid */}
+
+                {/* ── Patient detail modal (instructor) ── */}
+                {selectedEnc && (() => {
+                    const pt = selectedEnc.patient_templates;
+                    const script = selectedEnc.script ?? {};
+                    const narrative = script.narrative?.trim() || pt?.patient_script;
+                    const checks = script.checks ?? [];
+                    const progress = Array.isArray(selectedEnc.script_progress) ? selectedEnc.script_progress : [];
+                    return (
+                        <div className="sim-modal-overlay" onClick={() => setSelectedEnc(null)}>
+                            <div className="sim-modal sim-modal--wide" onClick={e => e.stopPropagation()}>
+                                <div className="sim-modal-header">
+                                    <div>
+                                        <p className="sim-label">Patient</p>
+                                        <h3 className="monitor-detail-title">{pt ? `${pt.first_name} ${pt.last_name}` : "—"}</h3>
+                                        {pt && (
+                                            <div className="sim-facts monitor-detail-facts">
+                                                {pt.age != null && <span>Age: <strong>{pt.age}</strong></span>}
+                                                {pt.sex && <span>Sex: <strong>{pt.sex}</strong></span>}
+                                                {pt.chief_complaint && <span>CC: <strong>{pt.chief_complaint}</strong></span>}
+                                            </div>
+                                        )}
+                                    </div>
+                                    <button type="button" className="sim-modal-close" aria-label="Close"
+                                        onClick={() => setSelectedEnc(null)}>×</button>
+                                </div>
+                                <div className="sim-modal-body sim-modal-body--stacked">
+                                    {/* Status + assigned staff */}
+                                    <div className="monitor-detail-staff">
+                                        <span className={`sim-pill sim-status--${selectedEnc.status}`}>
+                                            {STATUS_LABEL[selectedEnc.status] ?? selectedEnc.status}
+                                        </span>
+                                        {selectedEnc.actor && <span className="monitor-staff-actor">Actor: {selectedEnc.actor.first_name} {selectedEnc.actor.last_name}</span>}
+                                        {selectedEnc.front_desk && <span className="monitor-staff-front-desk">Front desk: {selectedEnc.front_desk.first_name} {selectedEnc.front_desk.last_name}</span>}
+                                        {selectedEnc.med_student && <span className="monitor-staff-med">Med: {selectedEnc.med_student.first_name} {selectedEnc.med_student.last_name}</span>}
+                                    </div>
+                                    {selectedEnc.discharge_notes && (
+                                        <div className="monitor-followup">
+                                            <p className="sim-label">Follow-up instructions</p>
+                                            <p>{selectedEnc.discharge_notes}</p>
+                                        </div>
+                                    )}
+                                    {narrative ? (
+                                        <div>
+                                            <p className="sim-label">Patient Script</p>
+                                            <div className="sim-script">{narrative}</div>
+                                        </div>
+                                    ) : (
+                                        <p className="sim-no-script">No patient script provided.</p>
+                                    )}
+                                    {/* Checklist (read-only) */}
+                                    {checks.length > 0 && (
+                                        <div>
+                                            <p className="sim-label">
+                                                Actor Checklist — {checks.filter(c => progress.includes(c.id)).length}/{checks.length} done
+                                            </p>
+                                            <div className="sim-checks">
+                                                {checks.map(c => {
+                                                    const done = progress.includes(c.id);
+                                                    return (
+                                                        <div key={c.id} className={`sim-check ${done ? "sim-check--done" : ""}`}>
+                                                            <span>{done ? "✓" : "○"}</span>
+                                                            <span>{c.text}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })()}
+
             </main>
         </div>
     );

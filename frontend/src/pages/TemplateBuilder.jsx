@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import INSURANCE_PLANS from "../data/insurance_plans.json";
 import {
     getTemplateById,
     getPatientById,
@@ -33,12 +34,15 @@ const EMPTY_FORM = {
     occupation: "",
     emergency_contact_name: "",
     emergency_contact_phone: "",
+    address: "",
     allergies: [],
     medical_history: [],
     chief_complaint: "",
     student_instructions: "",
     hidden_diagnosis: "",
+    patient_script: "",
     answer_key: "",
+    expected_insurance_plan_id: "",
 };
 
 const DEFAULT_RUBRIC_CRITERIA = [
@@ -131,6 +135,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             sex: p.sex ?? "",
             phone_number: p.phone_number ?? "",
             email: p.email ?? "",
+            address: p.address ?? "",
             occupation: p.occupation ?? "",
             emergency_contact_name: p.emergency_contacts?.[0]?.name ?? "",
             emergency_contact_phone: p.emergency_contacts?.[0]?.phone ?? "",
@@ -165,12 +170,15 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                         occupation: t.occupation ?? "",
                         emergency_contact_name: t.emergency_contact_name ?? "",
                         emergency_contact_phone: t.emergency_contact_phone ?? "",
+                        address: t.address ?? "",
                         allergies: Array.isArray(t.allergies) ? t.allergies : [],
                         medical_history: Array.isArray(t.medical_history) ? t.medical_history : [],
                         chief_complaint: t.chief_complaint ?? "",
                         student_instructions: t.student_instructions ?? "",
                         hidden_diagnosis: t.hidden_diagnosis ?? "",
+                        patient_script: t.patient_script ?? "",
                         answer_key: t.answer_key ?? "",
+                        expected_insurance_plan_id: t.expected_insurance_plan_id ?? "",
                     });
                     
                     if (t.current_medications) {
@@ -365,6 +373,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             occupation: form.occupation.trim() || null,
             emergency_contact_name: form.emergency_contact_name.trim() || null,
             emergency_contact_phone: form.emergency_contact_phone.trim() || null,
+            address: form.address.trim() || null,
             allergies: form.allergies,
             medical_history: form.medical_history,
             current_medications: medications,
@@ -374,7 +383,9 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
             rubric_criteria: rubricCriteria,
             student_instructions: form.student_instructions.trim() || null,
             hidden_diagnosis: form.hidden_diagnosis.trim() || null,
+            patient_script: form.patient_script.trim() || null,
             answer_key: form.answer_key.trim() || null,
+            expected_insurance_plan_id: form.expected_insurance_plan_id || null,
             expectations_rubric: expectationsRubric.trim() || null,
             initial_referral: isTypedPatient && initialReferral.target_discipline ? initialReferral : null,
             patient_id: linkedPatientId,
@@ -631,6 +642,12 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             </div>
 
                             <div className="student-form-field instructor-form-wide">
+                                <label htmlFor="address">Address</label>
+                                <textarea id="address" name="address" rows={2} value={form.address}
+                                    onChange={handleChange} disabled={submitting} />
+                            </div>
+
+                            <div className="student-form-field instructor-form-wide">
                                 <label htmlFor="occupation">Occupation</label>
                                 <input id="occupation" name="occupation" type="text" value={form.occupation}
                                     onChange={handleChange} disabled={submitting} />
@@ -715,6 +732,43 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             disabled={submitting}
                             className="instructor-textarea"
                             placeholder="e.g. You are a pharmacist student on rotation. The patient presents to the emergency department..."
+                        />
+                    </div>
+                </div>
+
+                <div className="instructor-form-section">
+                    <h3 className="instructor-form-section-title">Patient Script</h3>
+                    <p className="instructor-baseline-hint">
+                        What the patient says when presenting. Shown to observers and patient actors during the simulation.
+                    </p>
+                    <div className="instructor-form-grid" style={{ marginBottom: "1rem" }}>
+                        <div className="student-form-field">
+                            <label htmlFor="expected_insurance_plan_id">Expected Insurance Plan</label>
+                            <select
+                                id="expected_insurance_plan_id"
+                                name="expected_insurance_plan_id"
+                                className="form-input"
+                                value={form.expected_insurance_plan_id}
+                                onChange={handleChange}
+                                disabled={submitting}
+                            >
+                                <option value="">— None / not applicable —</option>
+                                {INSURANCE_PLANS.map(p => (
+                                    <option key={p.id} value={p.id}>{p.name} ({p.type})</option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+                    <div className="student-form-field instructor-form-wide">
+                        <textarea
+                            id="patient_script"
+                            name="patient_script"
+                            rows={5}
+                            value={form.patient_script}
+                            onChange={handleChange}
+                            disabled={submitting}
+                            className="instructor-textarea"
+                            placeholder="e.g. 'I've had this sharp chest pain since this morning, it gets worse when I breathe in…'"
                         />
                     </div>
                 </div>

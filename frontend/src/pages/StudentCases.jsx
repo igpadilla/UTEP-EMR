@@ -317,7 +317,7 @@ export default function StudentCases({ onNavigate, openCaseId = null, fromCourse
             (activeCase.encounter_status === "revision_requested" && hasAddendums));
 
     const visibleCases = fromCourse
-        ? cases.filter((c) => c.course_id === fromCourse.id)
+        ? cases.filter((c) => c.course_id === fromCourse.id && !c.sim_encounter?.length)
         : cases;
 
     // ── Case encounter (inline) ─────────────────────────────────────────────

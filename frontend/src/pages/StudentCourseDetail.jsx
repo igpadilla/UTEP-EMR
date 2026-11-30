@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
+import "../components/simulation/simulation.css";
 import { getMyCourseCases, getCourseAnnouncements } from "../services/instructorService.js";
 import { getMyActiveSimulations, getOpenLobbiesForCourse, getMyLobbyMembership, joinSimLobby, getMySimsForCourse, getMySimSummary, getMySimGradesForCourse } from "../services/simulationService.js";
 import StudentCases from "./StudentCases.jsx";
@@ -95,6 +96,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
     const [mySimGrades, setMySimGrades] = useState([]);
     const [expandedSimId, setExpandedSimId] = useState(null);
     const [simSummaries, setSimSummaries] = useState({});
+    const [dismissedPopups, setDismissedPopups] = useState(new Set());
 
     async function handleExpandSim(simId) {
         if (expandedSimId === simId) { setExpandedSimId(null); return; }
@@ -140,7 +142,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
             getCourseAnnouncements(course.id).catch(() => []),
         ])
             .then(([courseCases, courseAnnouncements]) => {
-                setCases(courseCases ?? []);
+                setCases((courseCases ?? []).filter(c => !c.sim_encounter?.length));
                 setAnnouncements(courseAnnouncements ?? []);
             })
             .catch((err) => { console.error(err); setError("Failed to load cases."); })
@@ -150,7 +152,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
     useEffect(() => {
         if (!course?.id || loading || activeTab === "cases") return;
         getMyCourseCases(course.id)
-            .then((courseCases) => setCases(courseCases ?? []))
+            .then((courseCases) => setCases((courseCases ?? []).filter(c => !c.sim_encounter?.length)))
             .catch(() => {});
     }, [activeTab, course?.id]);
 
@@ -211,37 +213,6 @@ export default function StudentCourseDetail({ course, onNavigate }) {
 
             {error && <p className="form-message form-message-error" style={{ margin: "1rem 2rem" }}>{error}</p>}
 
-            {openLobbies.map(sim => (
-                <div key={sim.id}
-                    style={{ background: "#fefce8", border: "1px solid #fde68a", borderRadius: "8px",
-                        padding: "0.75rem 1.25rem", margin: "1rem 2rem 0",
-                        display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-                    <span style={{ fontWeight: 600, color: "#854d0e" }}>
-                        Lobby open: {sim.title}
-                    </span>
-                    <button type="button" className="primary-button"
-                        style={{ padding: "0.35rem 0.9rem", fontSize: "0.875rem", background: "#d97706" }}
-                        disabled={joiningLobby === sim.id}
-                        onClick={() => handleJoinLobby(sim.id)}>
-                        {joiningLobby === sim.id ? "Joining…" : "Join lobby →"}
-                    </button>
-                </div>
-            ))}
-            {activeSims.map(p => (
-                <div key={p.simulation_id}
-                    style={{ background: "#dcfce7", border: "1px solid #86efac", borderRadius: "8px",
-                        padding: "0.75rem 1.25rem", margin: "1rem 2rem",
-                        display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem" }}>
-                    <span style={{ fontWeight: 600, color: "#15803d" }}>
-                        Active simulation: {p.simulations?.title}
-                    </span>
-                    <button type="button" className="primary-button"
-                        style={{ padding: "0.35rem 0.9rem", fontSize: "0.875rem" }}
-                        onClick={() => onNavigate("simulationLobby", p.simulation_id)}>
-                        Join →
-                    </button>
-                </div>
-            ))}
 
             {/* ── Layout: side nav + content ───────────────────── */}
             <div className="course-layout">
@@ -267,24 +238,81 @@ export default function StudentCourseDetail({ course, onNavigate }) {
 
                     {/* Tab links */}
                     {TABS.map((tab) => (
-                        <button
-                            key={tab.id}
-                            className={`course-sidenav-item ${activeTab === tab.id ? "active" : ""} ${tab.disabled ? "course-sidenav-item-disabled" : ""}`}
-                            type="button"
-                            onClick={() => !tab.disabled && setActiveTab(tab.id)}
-                            disabled={tab.disabled}
-                            title={tab.disabled ? "Coming soon" : undefined}
-                        >
-                            {tab.label}
-                            {tab.id === "cases" && cases.length > 0 && (
-                                <span className="course-sidenav-badge">{cases.length}</span>
-                            )}
-                        </button>
+                        <React.Fragment key={tab.id}>
+                            <button
+                                className={`course-sidenav-item ${activeTab === tab.id ? "active" : ""} ${tab.disabled ? "course-sidenav-item-disabled" : ""}`}
+                                type="button"
+                                onClick={() => !tab.disabled && setActiveTab(tab.id)}
+                                disabled={tab.disabled}
+                                title={tab.disabled ? "Coming soon" : undefined}
+                            >
+                                {tab.label}
+                                {tab.id === "cases" && cases.length > 0 && (
+                                    <span className="course-sidenav-badge">{cases.length}</span>
+                                )}
+                            </button>
+                            {tab.id === "simulations" && openLobbies.filter(s => dismissedPopups.has(s.id)).map(sim => (
+                                <button key={sim.id} type="button"
+                                    className="sim-nav-alert"
+                                    disabled={joiningLobby === sim.id}
+                                    onClick={() => handleJoinLobby(sim.id)}>
+                                    <span className="sim-nav-alert-dot" />
+                                    {joiningLobby === sim.id ? "Joining…" : "Lobby open — Join →"}
+                                </button>
+                            ))}
+                        </React.Fragment>
                     ))}
                 </nav>
 
                 {/* ── Tab Content ───────────────────────────────── */}
                 <div className="course-tab-content">
+
+                    {/* Lobby popup — one per undismissed open lobby */}
+                    {openLobbies.filter(s => !dismissedPopups.has(s.id)).map(sim => (
+                        <div key={sim.id}
+                            className="sim-popup-overlay"
+                            onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
+                            <div className="sim-popup"
+                                onClick={e => e.stopPropagation()}>
+                                <div className="sim-popup-header">
+                                    <div>
+                                        <p className="sim-popup-title">Lobby is open</p>
+                                        <p className="sim-popup-subtitle">{sim.title}</p>
+                                    </div>
+                                    <button type="button" onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}
+                                        className="sim-modal-close">✕</button>
+                                </div>
+                                <p className="sim-popup-text">
+                                    Your instructor has opened the simulation lobby. Join now to get started.
+                                </p>
+                                <div className="sim-popup-actions">
+                                    <button type="button"
+                                        className="sim-popup-dismiss"
+                                        onClick={() => setDismissedPopups(prev => new Set([...prev, sim.id]))}>
+                                        Dismiss
+                                    </button>
+                                    <button type="button" className="primary-button sim-action"
+                                        disabled={joiningLobby === sim.id}
+                                        onClick={() => handleJoinLobby(sim.id)}>
+                                        {joiningLobby === sim.id ? "Joining…" : "Join lobby →"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                    {activeSims.map(p => (
+                        <div key={p.simulation_id}
+                            className="sim-active-banner">
+                            <span style={{ fontWeight: 600, color: "#15803d" }}>
+                                Active simulation: {p.simulations?.title}
+                            </span>
+                            <button type="button" className="primary-button"
+                                style={{ padding: "0.35rem 0.9rem", fontSize: "0.875rem" }}
+                                onClick={() => onNavigate("simulationLobby", p.simulation_id)}>
+                                Join →
+                            </button>
+                        </div>
+                    ))}
 
                     {/* ── HOME ── */}
                     {activeTab === "home" && (
@@ -495,17 +523,18 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                                 const sim = p.simulations;
                                                 const graded = !!p.reviewed_at;
                                                 const score = p.rubric_scores?.score;
-                                                const SIM_ROLE_LABEL = { med: "Med Student", front_desk: "Front Desk", patient_actor: "Patient Actor", observer: "Observer" };
+                                                const SIM_ROLE_LABEL = { med: "Med Student", front_desk: "Front Desk", patient_actor: "Patient Actor", observer: "Patient Actor" };
                                                 return (
-                                                    <div key={p.simulation_id} className="course-detail-section">
+                                                    <div key={`${p.simulation_id}-${p.round}`} className="course-detail-section">
                                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "1rem 1.25rem", gap: "0.75rem" }}>
                                                             <div style={{ flex: 1, minWidth: 0 }}>
                                                                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.2rem" }}>
                                                                     <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", padding: "0.1rem 0.45rem", borderRadius: "4px", background: "#ede9fe", color: "#7c3aed" }}>Simulation</span>
+                                                                    {p.round > 1 && <span className="sim-round-tag">Round {p.round}</span>}
                                                                 </div>
                                                                 <div style={{ fontWeight: 600, fontSize: "0.9375rem", color: "var(--text)" }}>{sim?.title ?? "Simulation"}</div>
                                                                 <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "0.15rem" }}>
-                                                                    {SIM_ROLE_LABEL[p.sim_role] ?? p.sim_role}
+                                                                    Round {p.round} · {SIM_ROLE_LABEL[p.sim_role] ?? p.sim_role}
                                                                     {sim?.ended_at ? ` · ${formatSimDate(sim.ended_at)}` : ""}
                                                                 </div>
                                                                 <div style={{ marginTop: "0.4rem" }}>
@@ -713,7 +742,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
 
                                                                 {/* Observer or no encounters yet */}
                                                                 {r.sim_role === "observer" && r.medEncs.length === 0 && r.fdEncs.length === 0 && r.actEncs.length === 0 && (
-                                                                    <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>You observed this simulation.</p>
+                                                                    <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>You played a patient in this simulation.</p>
                                                                 )}
                                                             </div>
                                                         ))}

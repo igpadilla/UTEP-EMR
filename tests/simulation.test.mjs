@@ -616,7 +616,9 @@ test("RLS: boards go read-only after stop — events still visible, no new check
 test("RLS: sim participants cannot read hidden template fields; get_sim_patients returns only safe fields", async () => {
     const db = await setup();
     try {
-        await db.exec(`update patient_templates set hidden_diagnosis = 'Pneumonia', answer_key = 'Order chest X-ray' where id = '${TEMPLATE_1}'`);
+        await db.exec(`update patient_templates set hidden_diagnosis = 'Pneumonia', answer_key = 'Order chest X-ray',
+            address = '1 Main St', date_of_birth = '1996-01-02', phone_number = '9155550100',
+            patient_script = 'My chest hurts', expected_insurance_plan_id = 'plan-1' where id = '${TEMPLATE_1}'`);
         const [{ create_simulation: simId }] = await rpc(
             db, INSTRUCTOR, "public.create_simulation", COURSE, "Template Leak Test", "standard", "workflow", null
         );
@@ -643,6 +645,17 @@ test("RLS: sim participants cannot read hidden template fields; get_sim_patients
         assert.equal(patient.chief_complaint, "cough");
         assert.equal(patient.hidden_diagnosis, undefined);
         assert.equal(patient.answer_key, undefined);
+        assert.equal(patient.expected_insurance_plan_id, undefined);
+
+        // Everyone gets the address; only people playing a patient or running the sim get the script
+        assert.equal(patient.address, "1 Main St");
+        assert.ok(patient.date_of_birth);
+        assert.equal(patient.phone_number, "9155550100");
+        const scriptFor = async (user) => (await as(db, user, `select * from public.get_sim_patients('${simId}')`))[0].patient_script;
+        assert.equal(await scriptFor(ACTOR), "My chest hurts");
+        assert.equal(await scriptFor(INSTRUCTOR), "My chest hurts");
+        assert.equal(await scriptFor(MED_A), null);
+        assert.equal(await scriptFor(FRONT_DESK), null);
 
         // The instructor running the sim gets the patients; outsiders get nothing
         assert.equal((await as(db, INSTRUCTOR, `select * from public.get_sim_patients('${simId}')`)).length, 1);
@@ -668,3 +681,127 @@ test("get_course_student_emails: only the course's instructor gets the emails", 
         await db.close();
     }
 });
+
+// ── Lobby formats ─────────────────────────────────────────────────────────────
+
+const STUDENTS = [FRONT_DESK, MED_A, MED_B, ACTOR, OBSERVER, OUTSIDER];
+
+async function openLobby(db, format, students, templates = [TEMPLATE_1, TEMPLATE_2, TEMPLATE_3]) {
+    const [{ create_simulation: simId }] = await rpc(db, INSTRUCTOR, "public.create_simulation",
+        COURSE, `Lobby ${format}`, "standard", "workflow", null, "lobby", templates, format);
+    for (const student of students) await rpc(db, student, "public.join_sim_lobby", simId);
+    return simId;
+}
+
+async function roundEncounters(db, simId, round) {
+    return (await db.query(`select * from simulation_encounters where simulation_id = '${simId}' and round = ${round}`)).rows;
+}
+
+test("full format: each round-1 encounter gets its own student actor, never the instructor", async () => {
+    const db = await setup();
+    try {
+        // Instructor joins first, so any arrival-order pick would choose them
+        const simId = await openLobby(db, "full", [INSTRUCTOR, ...STUDENTS]);
+        await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+        await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+
+        const encounters = await roundEncounters(db, simId, 1);
+        const actors = encounters.map((e) => e.patient_actor_id);
+        assert.equal(encounters.length, 2);
+        assert.equal(new Set(actors).size, 2, "different actor per encounter");
+        assert.ok(actors.every((id) => STUDENTS.includes(id)));
+        assert.ok(encounters.every((e) => e.status === "expected"), "front desk still checks patients in");
+    } finally {
+        await db.close();
+    }
+});
+
+test("fast_pace: encounters start checked in and can be completed, in both rounds", async () => {
+    const db = await setup();
+    try {
+        const simId = await openLobby(db, "fast_pace", STUDENTS.slice(0, 2));
+        await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+        await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+
+        for (const round of [1, 2]) {
+            if (round === 2) await rpc(db, INSTRUCTOR, "public.switch_sim_round", simId);
+            const [enc] = await roundEncounters(db, simId, round);
+            assert.equal(enc.status, "checked_in");
+            assert.ok(enc.checked_in_at);
+            assert.notEqual(enc.patient_actor_id, enc.assigned_med_id);
+            await rpc(db, enc.assigned_med_id, "public.open_sim_case", enc.id);
+            await rpc(db, enc.assigned_med_id, "public.complete_med_encounter", enc.id);
+        }
+        // One-argument call is unambiguous now that the old (uuid) version is gone
+        const [enc] = await roundEncounters(db, simId, 2);
+        await rpc(db, INSTRUCTOR, "public.discharge_encounter", enc.id);
+        const [done] = await roundEncounters(db, simId, 2);
+        assert.equal(done.status, "discharged");
+    } finally {
+        await db.close();
+    }
+});
+
+test("instructor_patient: the instructor plays every patient in both rounds", async () => {
+    const db = await setup();
+    try {
+        const simId = await openLobby(db, "instructor_patient", STUDENTS.slice(0, 3)); // odd one out is an extra actor
+        await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+        await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+        await rpc(db, INSTRUCTOR, "public.switch_sim_round", simId);
+        for (const round of [1, 2]) {
+            const encounters = await roundEncounters(db, simId, round);
+            assert.deepEqual(encounters.map((e) => e.patient_actor_id), [INSTRUCTOR]);
+        }
+    } finally {
+        await db.close();
+    }
+});
+
+test("auto_assign_lobby_roles: needs a managing, active account and an open lobby", async () => {
+    const db = await setup();
+    try {
+        const simId = await openLobby(db, "full", STUDENTS.slice(0, 3));
+        const assign = (user) => rpc(db, user, "public.auto_assign_lobby_roles", simId);
+
+        await assert.rejects(assign(OTHER_INSTR), /Only course instructors/);
+        await db.exec(`update profiles set active = false where user_id = '${INSTRUCTOR}'`);
+        await assert.rejects(assign(INSTRUCTOR), /inactive/);
+        await db.exec(`update profiles set active = true where user_id = '${INSTRUCTOR}'`);
+
+        // The course's instructor may assign even when an admin created the sim
+        await db.exec(`update simulations set instructor_id = '${OTHER_INSTR}' where id = '${simId}'`);
+        await assign(INSTRUCTOR);
+        await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+        await assert.rejects(assign(INSTRUCTOR), /not in lobby status/);
+
+        const { rows } = await db.query(`select 1 from simulation_lobby_members where simulation_id = '${simId}' and assigned_role is null`);
+        assert.equal(rows.length, 0, "roles survive a mid-sim call");
+    } finally {
+        await db.close();
+    }
+});
+
+test("RLS: a med student rotated to patient actor still reads only their own encounters", async () => {
+    const db = await setup();
+    try {
+        const simId = await openLobby(db, "full", STUDENTS,
+            [TEMPLATE_1, TEMPLATE_2, TEMPLATE_3, ...(await extraTemplate(db))]);
+        await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+        await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+        const [{ assigned_med_id: med, id: treated }] = await roundEncounters(db, simId, 1);
+        await rpc(db, INSTRUCTOR, "public.switch_sim_round", simId);
+
+        const [played] = (await roundEncounters(db, simId, 2)).filter((e) => e.patient_actor_id === med);
+        const visible = await as(db, med, `select id from simulation_encounters where simulation_id = '${simId}'`);
+        assert.deepEqual(visible.map((e) => e.id).sort(), [treated, played.id].sort());
+    } finally {
+        await db.close();
+    }
+});
+
+async function extraTemplate(db) {
+    const { rows } = await db.query(`insert into patient_templates (instructor_id, first_name, last_name, age, chief_complaint)
+        values ('${INSTRUCTOR}', 'Dan', 'D', 60, 'rash') returning id`);
+    return rows.map((r) => r.id);
+}

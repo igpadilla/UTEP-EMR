@@ -1,0 +1,467 @@
+[
+  {
+    "id": "self_pay",
+    "name": "Self-Pay / Uninsured",
+    "type": "Self-Pay",
+    "color": "#64748b",
+    "bg": "#f8fafc",
+    "deductible": null,
+    "out_of_pocket_max": null,
+    "coverage": {
+      "office_visit": {
+        "copay": null,
+        "pct": 0
+      },
+      "emergency": {
+        "copay": null,
+        "pct": 0
+      },
+      "specialist": {
+        "copay": null,
+        "pct": 0
+      },
+      "lab": {
+        "copay": null,
+        "pct": 0
+      },
+      "imaging": {
+        "copay": null,
+        "pct": 0
+      },
+      "rx_generic": {
+        "copay": null
+      },
+      "rx_brand": {
+        "copay": null
+      }
+    },
+    "notes": "Patient responsible for full billed amount. Charity care or sliding-scale payment plans may be available."
+  },
+  {
+    "id": "medicare_ab",
+    "name": "Medicare Part A & B",
+    "type": "Medicare",
+    "color": "#1d4ed8",
+    "bg": "#eff6ff",
+    "deductible": 240,
+    "out_of_pocket_max": null,
+    "coverage": {
+      "office_visit": {
+        "copay": 0,
+        "pct": 80,
+        "note": "20% coinsurance after Part B deductible"
+      },
+      "emergency": {
+        "copay": 0,
+        "pct": 80
+      },
+      "specialist": {
+        "copay": 0,
+        "pct": 80,
+        "note": "20% coinsurance"
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100,
+        "note": "Most labs 100% covered"
+      },
+      "imaging": {
+        "copay": 0,
+        "pct": 80
+      },
+      "rx_generic": {
+        "copay": null,
+        "note": "Requires separate Part D plan"
+      },
+      "rx_brand": {
+        "copay": null,
+        "note": "Requires separate Part D plan"
+      }
+    },
+    "notes": "Federal program for adults 65+ and eligible people with disabilities. No out-of-pocket maximum for Part B — supplemental (Medigap) plans can fill the gap."
+  },
+  {
+    "id": "medicaid",
+    "name": "Medicaid",
+    "type": "Medicaid",
+    "color": "#059669",
+    "bg": "#ecfdf5",
+    "deductible": 0,
+    "out_of_pocket_max": 0,
+    "coverage": {
+      "office_visit": {
+        "copay": 3,
+        "pct": 100
+      },
+      "emergency": {
+        "copay": 8,
+        "pct": 100
+      },
+      "specialist": {
+        "copay": 3,
+        "pct": 100
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100
+      },
+      "imaging": {
+        "copay": 0,
+        "pct": 100
+      },
+      "rx_generic": {
+        "copay": 1
+      },
+      "rx_brand": {
+        "copay": 3
+      }
+    },
+    "notes": "State-federal program for low-income individuals and families. Nominal copays in many states; eligibility and benefits vary by state."
+  },
+  {
+    "id": "chip",
+    "name": "CHIP — Children's Health Insurance",
+    "type": "CHIP",
+    "color": "#7c3aed",
+    "bg": "#f5f3ff",
+    "deductible": 0,
+    "out_of_pocket_max": 0,
+    "coverage": {
+      "office_visit": {
+        "copay": 5,
+        "pct": 100
+      },
+      "emergency": {
+        "copay": 10,
+        "pct": 100
+      },
+      "specialist": {
+        "copay": 5,
+        "pct": 100
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100
+      },
+      "imaging": {
+        "copay": 0,
+        "pct": 100
+      },
+      "rx_generic": {
+        "copay": 2
+      },
+      "rx_brand": {
+        "copay": 5
+      }
+    },
+    "notes": "Covers uninsured children whose families earn too much for Medicaid but cannot afford private coverage. Available in all 50 states."
+  },
+  {
+    "id": "bcbs_ppo",
+    "name": "BlueCross BlueShield PPO",
+    "type": "PPO",
+    "color": "#2563eb",
+    "bg": "#eff6ff",
+    "deductible": 1500,
+    "out_of_pocket_max": 5000,
+    "coverage": {
+      "office_visit": {
+        "copay": 25,
+        "pct": 80
+      },
+      "emergency": {
+        "copay": 250,
+        "pct": 80
+      },
+      "specialist": {
+        "copay": 50,
+        "pct": 80
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 80
+      },
+      "imaging": {
+        "copay": 50,
+        "pct": 80
+      },
+      "rx_generic": {
+        "copay": 10
+      },
+      "rx_brand": {
+        "copay": 35
+      }
+    },
+    "notes": "One of the largest US insurers. No referral needed for specialists. Out-of-network care covered at reduced rate."
+  },
+  {
+    "id": "bcbs_hmo",
+    "name": "BlueCross BlueShield HMO",
+    "type": "HMO",
+    "color": "#1e40af",
+    "bg": "#dbeafe",
+    "deductible": 500,
+    "out_of_pocket_max": 3500,
+    "coverage": {
+      "office_visit": {
+        "copay": 20,
+        "pct": 90
+      },
+      "emergency": {
+        "copay": 150,
+        "pct": 90
+      },
+      "specialist": {
+        "copay": 40,
+        "pct": 90,
+        "note": "PCP referral required"
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100
+      },
+      "imaging": {
+        "copay": 30,
+        "pct": 90
+      },
+      "rx_generic": {
+        "copay": 5
+      },
+      "rx_brand": {
+        "copay": 25
+      }
+    },
+    "notes": "Lower premiums than PPO. Must use in-network providers; specialist visits require PCP referral."
+  },
+  {
+    "id": "aetna_ppo",
+    "name": "Aetna PPO",
+    "type": "PPO",
+    "color": "#b91c1c",
+    "bg": "#fef2f2",
+    "deductible": 1000,
+    "out_of_pocket_max": 4500,
+    "coverage": {
+      "office_visit": {
+        "copay": 30,
+        "pct": 80
+      },
+      "emergency": {
+        "copay": 300,
+        "pct": 80
+      },
+      "specialist": {
+        "copay": 55,
+        "pct": 80
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 80
+      },
+      "imaging": {
+        "copay": 75,
+        "pct": 80
+      },
+      "rx_generic": {
+        "copay": 10
+      },
+      "rx_brand": {
+        "copay": 40
+      }
+    },
+    "notes": "Major national carrier. Covers both in-network and out-of-network providers; out-of-network subject to higher cost-sharing."
+  },
+  {
+    "id": "cigna_ppo",
+    "name": "Cigna PPO",
+    "type": "PPO",
+    "color": "#0369a1",
+    "bg": "#e0f2fe",
+    "deductible": 1200,
+    "out_of_pocket_max": 4000,
+    "coverage": {
+      "office_visit": {
+        "copay": 25,
+        "pct": 80
+      },
+      "emergency": {
+        "copay": 200,
+        "pct": 80
+      },
+      "specialist": {
+        "copay": 50,
+        "pct": 80
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 80
+      },
+      "imaging": {
+        "copay": 50,
+        "pct": 80
+      },
+      "rx_generic": {
+        "copay": 10
+      },
+      "rx_brand": {
+        "copay": 30
+      }
+    },
+    "notes": "Strong national and international network. Known for behavioral health and wellness program coverage."
+  },
+  {
+    "id": "uhc_ppo",
+    "name": "UnitedHealthcare PPO",
+    "type": "PPO",
+    "color": "#0f766e",
+    "bg": "#ccfbf1",
+    "deductible": 1500,
+    "out_of_pocket_max": 5500,
+    "coverage": {
+      "office_visit": {
+        "copay": 30,
+        "pct": 80
+      },
+      "emergency": {
+        "copay": 250,
+        "pct": 80
+      },
+      "specialist": {
+        "copay": 60,
+        "pct": 80
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 80
+      },
+      "imaging": {
+        "copay": 75,
+        "pct": 80
+      },
+      "rx_generic": {
+        "copay": 10
+      },
+      "rx_brand": {
+        "copay": 40
+      }
+    },
+    "notes": "Largest US health insurer by membership. Extensive national network; UnitedHealthcare Motion program rewards activity."
+  },
+  {
+    "id": "humana_hmo",
+    "name": "Humana HMO",
+    "type": "HMO",
+    "color": "#15803d",
+    "bg": "#dcfce7",
+    "deductible": 500,
+    "out_of_pocket_max": 3000,
+    "coverage": {
+      "office_visit": {
+        "copay": 20,
+        "pct": 90
+      },
+      "emergency": {
+        "copay": 125,
+        "pct": 90
+      },
+      "specialist": {
+        "copay": 40,
+        "pct": 90,
+        "note": "PCP referral required"
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100
+      },
+      "imaging": {
+        "copay": 25,
+        "pct": 90
+      },
+      "rx_generic": {
+        "copay": 5
+      },
+      "rx_brand": {
+        "copay": 25
+      }
+    },
+    "notes": "Strong in Medicare Advantage. HMO plans require PCP referrals and in-network care."
+  },
+  {
+    "id": "kaiser_hmo",
+    "name": "Kaiser Permanente HMO",
+    "type": "HMO",
+    "color": "#6d28d9",
+    "bg": "#ede9fe",
+    "deductible": 0,
+    "out_of_pocket_max": 2000,
+    "coverage": {
+      "office_visit": {
+        "copay": 20,
+        "pct": 100
+      },
+      "emergency": {
+        "copay": 100,
+        "pct": 100
+      },
+      "specialist": {
+        "copay": 20,
+        "pct": 100,
+        "note": "Referral may be required"
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100
+      },
+      "imaging": {
+        "copay": 0,
+        "pct": 100
+      },
+      "rx_generic": {
+        "copay": 5
+      },
+      "rx_brand": {
+        "copay": 15
+      }
+    },
+    "notes": "Integrated care model — physicians and coverage under one system. Care delivered exclusively at Kaiser facilities. Very low out-of-pocket costs."
+  },
+  {
+    "id": "tricare",
+    "name": "TRICARE (Military)",
+    "type": "Military",
+    "color": "#1e3a8a",
+    "bg": "#dbeafe",
+    "deductible": 0,
+    "out_of_pocket_max": 1000,
+    "coverage": {
+      "office_visit": {
+        "copay": 0,
+        "pct": 100,
+        "note": "Free at military treatment facility; $12 at civilian"
+      },
+      "emergency": {
+        "copay": 30,
+        "pct": 100
+      },
+      "specialist": {
+        "copay": 12,
+        "pct": 100
+      },
+      "lab": {
+        "copay": 0,
+        "pct": 100
+      },
+      "imaging": {
+        "copay": 0,
+        "pct": 100
+      },
+      "rx_generic": {
+        "copay": 0
+      },
+      "rx_brand": {
+        "copay": 11
+      }
+    },
+    "notes": "Coverage for active-duty military, retirees, and dependents. Lowest out-of-pocket costs at military treatment facilities (MTFs)."
+  }
+]
