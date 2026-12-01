@@ -6,12 +6,12 @@ import {
     deleteCourse,
     getClinicalRoles,
     getCourseStudents,
+    getInstructors,
 } from "../services/instructorService.js";
-import { supabase } from "../supabase.js";
 import { formatFullName } from "../lib/formatName.js";
 
 
-const EMPTY_FORM = { course_number: "", crn: "", discipline: "" };
+const EMPTY_FORM = { course_number: "", crn: "", discipline: "", instructor_id: "" };
 
 const DISCIPLINE_BANNERS = {
     pharmacy:               "linear-gradient(135deg, #0369a1 0%, #0891b2 100%)",
@@ -47,8 +47,8 @@ const DISCIPLINE_ABBR = {
 export default function CourseForm({ onNavigate, canManageStudents = false }) {
 
     const [courses, setCourses]       = useState([]);
-    const [currentUserId, setCurrentUserId] = useState(null);
     const [roles, setRoles]           = useState([]);
+    const [instructors, setInstructors] = useState([]);
     const [form, setForm]             = useState(EMPTY_FORM);
     const [editingId, setEditingId]   = useState(null);
     const [formOpen, setFormOpen]     = useState(false);
@@ -62,11 +62,10 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
     useEffect(() => {
         async function load() {
             try {
-                const { data: { user } } = await supabase.auth.getUser();
-                setCurrentUserId(user?.id ?? null);
                 const [c, r] = await Promise.all([getAllCourses(), getClinicalRoles()]);
                 setCourses(c);
                 setRoles(r);
+                if (canManageStudents) setInstructors(await getInstructors());
             } 
             
             catch (err) {
@@ -100,6 +99,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
             course_number: course.course_number,
             crn: course.crn,
             discipline: course.discipline ?? "",
+            instructor_id: course.instructor_id ?? "",
         });
         setError("");
         setSuccess("");
@@ -119,6 +119,9 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
         if (!form.course_number.trim()) { setError("Course number is required."); return; }
         if (!form.crn.trim())           { setError("CRN is required."); return; }
         if (!form.discipline)           { setError("Clinical discipline is required."); return; }
+        if (canManageStudents && !instructors.some((i) => i.user_id === form.instructor_id)) {
+            setError("Choose an instructor for this course."); return;
+        }
 
         setSubmitting(true);
         setError("");
@@ -203,7 +206,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                     <h2>Courses</h2>
                     <p>Manage your courses and their clinical disciplines.</p>
                 </div>
-                {!formOpen && (
+                {!formOpen && canManageStudents && (
                     <button
                         className="primary-action-button"
                         type="button"
@@ -211,6 +214,11 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                     >
                         + Add Course
                     </button>
+                )}
+                {!canManageStudents && (
+                    <span className="instructor-baseline-hint">
+                        Contact an admin to add or change a course.
+                    </span>
                 )}
             </div>
 
@@ -276,6 +284,32 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                                         Sets the discipline students practice in when enrolled in this course.
                                     </span>
                                 </div>
+
+                                {canManageStudents && (
+                                    <div className="student-form-field instructor-form-wide">
+                                        <label htmlFor="instructor_id">Instructor</label>
+                                        <select
+                                            id="instructor_id"
+                                            name="instructor_id"
+                                            value={form.instructor_id}
+                                            onChange={handleChange}
+                                            disabled={submitting}
+                                            className="instructor-search-input"
+                                        >
+                                            <option value="">Choose an instructor</option>
+                                            {instructors.map((i) => (
+                                                <option key={i.user_id} value={i.user_id}>
+                                                    {formatFullName(i)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {instructors.length === 0 && (
+                                            <span className="instructor-baseline-hint">
+                                                No instructors yet. Create one from Staff Management first.
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {error && <p className="form-message form-message-error" role="alert">{error}</p>}
@@ -344,7 +378,6 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
             ) : (
                 <div className="course-grid">
                     {filteredCourses.map((c) => {
-                        const isOwner = c.instructor_id === currentUserId;
                         const instructor = c.profiles;
                         const banner = DISCIPLINE_BANNERS[c.discipline] ?? DEFAULT_BANNER;
                         return (
@@ -367,7 +400,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                                     <span className="course-card-instructor">
                                         {formatFullName(instructor)}
                                     </span>
-                                    {(isOwner || canManageStudents) && (
+                                    {canManageStudents && (
                                         <div className="course-card-actions">
                                             <button
                                                 className="secondary-action-button"

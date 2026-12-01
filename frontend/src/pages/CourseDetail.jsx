@@ -1016,7 +1016,7 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                             <div className="course-detail-section" style={{ marginBottom: "1rem" }}>
                                 <div className="course-detail-section-header">
                                     <h3>Course Details</h3>
-                                    {isOwner && !editing && (
+                                    {canManageStudents && !editing && (
                                         <button
                                             className="secondary-action-button"
                                             type="button"
@@ -1025,6 +1025,11 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                         >
                                             Edit
                                         </button>
+                                    )}
+                                    {!canManageStudents && (
+                                        <span className="instructor-baseline-hint">
+                                            Contact an admin to change course details.
+                                        </span>
                                     )}
                                 </div>
 
