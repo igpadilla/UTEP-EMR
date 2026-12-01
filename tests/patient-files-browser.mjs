@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
+import {openAccountPage} from './account-navigation.mjs';
 import {createServer} from '../frontend/node_modules/vite/dist/node/index.js';
 const root=fileURLToPath(new URL('../frontend',import.meta.url));
 const output=fileURLToPath(new URL('../.cache/patient-files/',import.meta.url));
@@ -40,7 +41,7 @@ try {
  await page.goto('http://127.0.0.1:5194');
  await page.getByLabel('Email',{exact:true}).fill(user.email); await page.getByLabel('Password',{exact:true}).fill('Temporary123');
  await page.getByRole('button',{name:'Sign In',exact:true}).click();
- await page.getByRole('button',{name:'Patient management',exact:true}).click();
+ await openAccountPage(page,'Management','Patient');
  await page.getByText('Patient files (CSV/XML)',{exact:true}).click();
  const xml=await page.evaluate(async()=>{
   const {patientFileText,parsePatientFile}=await import('/src/lib/patientFiles.js');
@@ -69,7 +70,7 @@ try {
   assert.deepEqual(imported.errors,[]); assert.equal(imported.rows.length,3);
  }
  await page.screenshot({path:`${output}registry-files.png`,fullPage:true});
- await page.getByRole('button',{name:'Create patient',exact:true}).click();
+ await openAccountPage(page,'Create','Patient');
  await page.getByRole('heading',{name:'New patient',exact:true}).waitFor();
  assert.equal(await page.getByRole('tablist',{name:'Chart sections'}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Refresh chart',exact:true}).count(),0);
@@ -88,16 +89,16 @@ try {
  assert.equal(await navigation.getByRole('button',{name:'About us',exact:true}).getAttribute('aria-current'),'page');
  assert.equal(await page.getByRole('link',{name:'Back to app',exact:true}).count(),0);
  await page.screenshot({path:`${output}about-in-app.png`,fullPage:true,animations:'disabled'});
- await navigation.getByRole('button',{name:'Patient management',exact:true}).click();
+ await openAccountPage(page,'Management','Patient');
  await page.getByRole('heading',{name:'Patient management',exact:true}).waitFor();
  await page.evaluate(()=>{window.location.hash='/about';});
  await page.reload();
  await page.getByRole('heading',{name:'About us',exact:true}).waitFor();
  await navigation.waitFor();
- await navigation.getByRole('button',{name:'Patient management',exact:true}).click();
+ await openAccountPage(page,'Management','Patient');
  await page.getByRole('heading',{name:'Patient management',exact:true}).waitFor();
  accountType='student'; await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await page.getByRole('button',{name:'Create patient',exact:true}).waitFor({state:'hidden'});
+ await navigation.getByRole('button',{name:'Create',exact:true}).waitFor({state:'hidden'});
  assert.deepEqual(errors,[]);
  console.log('PASS: patient CSV/XML round trips, validation, duplicate protection, downloads, sidebar creation, About Us navigation and role restrictions');
 } finally {await browser?.close();await server.close();}

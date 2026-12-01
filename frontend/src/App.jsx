@@ -10,6 +10,8 @@ import PatientLookup from "./pages/PatientLookup.jsx";
 import StudentPatientDetail from "./pages/StudentPatientDetail.jsx";
 import Appointments from "./pages/Appointments.jsx";
 import StudentManagement from "./pages/StudentManagement.jsx";
+import StaffManagement from "./pages/StaffManagement.jsx";
+import CreateAccount from "./pages/CreateAccount.jsx";
 import CreateStudents from "./pages/CreateStudents.jsx";
 import InstructorCases from "./pages/InstructorCases.jsx";
 import TemplateBuilder from "./pages/TemplateBuilder.jsx";
@@ -34,6 +36,7 @@ import MedSimBoard from "./pages/MedSimBoard.jsx";
 import SimulationPatientView from "./pages/SimulationPatientView.jsx";
 import PatientActorSim from "./pages/PatientActorSim.jsx";
 import AuditLog from "./pages/AuditLog.jsx";
+import { adminAccounts, instructorAccounts } from "./services/staffAccounts.js";
 import { stopSimulation } from "./services/simulationService.js";
 
 import {
@@ -45,6 +48,11 @@ import {
 import { getCurrentUserWithProfile } from "./services/profile.js";
 import { hasPermission } from "./services/permissionService.js";
 import { getLivePatientAccess, NO_LIVE_PATIENT_ACCESS, FULL_LIVE_PATIENT_ACCESS } from "./services/clinicalRoleService.js";
+
+const staffRoutes = {
+    admin: { accounts: adminAccounts, managementPage: "adminManagement", createPage: "createAdmin" },
+    instructor: { accounts: instructorAccounts, managementPage: "instructorManagement", createPage: "createInstructor" },
+};
 
 export default function App() {
 
@@ -300,6 +308,7 @@ export default function App() {
         : nav.page === "createPatient" ? "createPatient"
         : nav.page === "studentManagement" ? "students"
         : nav.page === "createStudents" ? "createStudents"
+        : ["adminManagement", "instructorManagement", "createAdmin", "createInstructor"].includes(nav.page) ? nav.page
         : nav.page === "patientManager" ? "patients"
         : nav.page === "patientLookup" || nav.page === "studentPatientDetail" || nav.page === "patientChart" ? "patients"
         : nav.page === "appointments" ? "appointments"
@@ -341,6 +350,8 @@ export default function App() {
             navigate("aboutUs");
         } else if (page === "auditLog" && isAdmin) {
             navigate("auditLog");
+        } else if (["adminManagement", "instructorManagement", "createAdmin", "createInstructor"].includes(page) && isAdmin) {
+            navigate(page);
         } else if (page === "rooms" && canReadRooms) {
             navigate("rooms");
         } else {
@@ -395,6 +406,23 @@ export default function App() {
                 ? <CreateStudents onNavigate={navigate} canManageAccounts={isAdmin} />
                 : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
             break;
+        case "adminManagement":
+        case "instructorManagement":
+        case "createAdmin":
+        case "createInstructor": {
+            const accountType = page === "adminManagement" || page === "createAdmin" ? "admin" : "instructor";
+            const { accounts, managementPage, createPage } = staffRoutes[accountType];
+            if (!isAdmin) {
+                pageContent = <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+            } else if (page === createPage) {
+                pageContent = <CreateAccount key={page} onNavigate={navigate} canManageAccounts accountType={accountType}
+                    createAccount={accounts.create} managementPage={managementPage} />;
+            } else {
+                pageContent = <StaffManagement key={page} accountType={accountType} accounts={accounts} createPage={createPage}
+                    onNavigate={navigate} notice={nav.notice} currentUserId={user.id} onSelfDeactivated={loadUser} />;
+            }
+            break;
+        }
         case "appointments":
             pageContent = <Appointments onNavigate={navigate} access={liveAccess} />;
             break;

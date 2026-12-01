@@ -1,10 +1,22 @@
 import { useEffect, useState } from "react";
-import { listStudents } from "../services/students.js";
-import StudentRow from "./StudentRow.jsx";
+import { deleteStudent, listStudents, updateStudent } from "../services/students.js";
+import AccountRow from "./AccountRow.jsx";
+
+async function listStudentAccounts(page, filters) {
+    const { students, ...result } = await listStudents(page, filters);
+    return { ...result, accounts: students };
+}
+
 export default function StudentDirectory({ refreshKey = 0 }) {
+    return <AccountDirectory accountType="student" listAccounts={listStudentAccounts}
+        updateAccount={updateStudent} deleteAccount={deleteStudent} refreshKey={refreshKey} />;
+}
+
+export function AccountDirectory({ accountType, listAccounts, updateAccount, deleteAccount, refreshKey = 0 }) {
+    const label = accountType[0].toUpperCase() + accountType.slice(1);
     const [filters, setFilters] = useState({ page: 1, search: "", status: "all" });
     const [searchDraft, setSearchDraft] = useState("");
-    const [result, setResult] = useState({ students: [], total: 0, page: 1, pageSize: 25 });
+    const [result, setResult] = useState({ accounts: [], total: 0, page: 1, pageSize: 25 });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
@@ -17,7 +29,7 @@ export default function StudentDirectory({ refreshKey = 0 }) {
             setLoading(true);
             setError("");
             try {
-                const next = await listStudents(filters.page, filters);
+                const next = await listAccounts(filters.page, filters);
                 if (!cancelled) setResult(next);
             } catch (loadError) {
                 if (!cancelled) setError(loadError.message);
@@ -28,15 +40,15 @@ export default function StudentDirectory({ refreshKey = 0 }) {
 
         load();
         return () => { cancelled = true; };
-    }, [filters, refreshKey, reload]);
+    }, [filters, listAccounts, refreshKey, reload]);
 
     const filtered = Boolean(filters.search || filters.status !== "all");
 
     return (
-        <section className="student-directory" aria-labelledby="student-directory-heading" aria-busy={loading}>
+        <section className="student-directory" aria-labelledby={`${accountType}-directory-heading`} aria-busy={loading}>
             <div className="student-directory-toolbar">
 
-                <h3 id="student-directory-heading">Student Accounts</h3>
+                <h3 id={`${accountType}-directory-heading`}>{label} Accounts</h3>
                 <button className="student-small-button" type="button" disabled={loading}
                     onClick={() => setReload((value) => value + 1)}>
                     Refresh
@@ -48,14 +60,14 @@ export default function StudentDirectory({ refreshKey = 0 }) {
                 setMessage("");
                 setFilters((current) => ({ ...current, page: 1, search: searchDraft.trim() }));
             }}>
-                <label htmlFor="student-search">Search by name or email
-                    <input id="student-search" type="search" maxLength={254}
+                <label htmlFor={`${accountType}-search`}>Search by name or email
+                    <input id={`${accountType}-search`} type="search" maxLength={254}
                         placeholder="Name or email address" value={searchDraft}
                         onChange={(event) => setSearchDraft(event.target.value)} />
                 </label>
                 <div className="student-directory-filter">
-                    <label htmlFor="student-status-filter">Account status</label>
-                    <select id="student-status-filter" value={filters.status}
+                    <label htmlFor={`${accountType}-status-filter`}>Account status</label>
+                    <select id={`${accountType}-status-filter`} value={filters.status}
                         onChange={(event) => {
                             setMessage("");
                             setFilters((current) => ({ ...current, page: 1, status: event.target.value }));
@@ -74,11 +86,11 @@ export default function StudentDirectory({ refreshKey = 0 }) {
             </form>
 
             {message && <p className="form-message form-message-success" role="status">{message}</p>}
-            {loading ? <p className="student-directory-feedback" role="status">Loading students...</p> : error ? (
+            {loading ? <p className="student-directory-feedback" role="status">Loading {accountType}s...</p> : error ? (
                 <p className="form-message form-message-error" role="alert">{error}</p>) 
-                : result.students.length === 0 ? (
+                : result.accounts.length === 0 ? (
                 <p className="student-directory-feedback" role="status">
-                    {filtered ? "No students match your search or status filter." : "No student accounts have been created yet."}
+                    {filtered ? `No ${accountType}s match your search or status filter.` : `No ${accountType} accounts have been created yet.`}
                 </p>)
                 : 
                 (
@@ -87,12 +99,15 @@ export default function StudentDirectory({ refreshKey = 0 }) {
                         <thead><tr><th scope="col">Name</th><th scope="col">Email</th>
                             <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                         <tbody>
-                            {result.students.map((student) => (
-                                <StudentRow
-                                    key={student.user_id}
-                                    student={student}
+                            {result.accounts.map((account) => (
+                                <AccountRow
+                                    key={account.user_id}
+                                    account={account}
+                                    accountType={accountType}
+                                    updateAccount={updateAccount}
+                                    deleteAccount={deleteAccount}
                                     onChanged={(notice) => {
-                                        setMessage(notice ?? "Student account updated.");
+                                        setMessage(notice ?? `${label} account updated.`);
                                         setReload((value) => value + 1);
                                     }}/>
                             ))}
@@ -102,7 +117,7 @@ export default function StudentDirectory({ refreshKey = 0 }) {
             )}
 
             {!loading && !error && result.total > 0 && <div className="student-directory-pages">
-                <span>{result.total} {filtered ? "matching " : ""}student{result.total === 1 ? "" : "s"}</span>
+                <span>{result.total} {filtered ? "matching " : ""}{accountType}{result.total === 1 ? "" : "s"}</span>
                 <div>
                     <button className="student-small-button" type="button" disabled={result.page === 1}
                         onClick={() => setFilters((current) => ({ ...current, page: result.page - 1 }))}>Previous</button>
