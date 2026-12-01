@@ -98,7 +98,7 @@ export default function PatientActorSim({ simId, onNavigate }) {
                             <img src={ROLE_INFO.patient_actor.img} alt="" />
                         </div>
                         <div>
-                            <p className="section-title">Patient Actor</p>
+                            <p className="section-title">Patient</p>
                             <h2>{sim?.title ?? "…"}</h2>
                         </div>
                     </div>

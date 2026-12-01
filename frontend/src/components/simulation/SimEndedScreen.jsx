@@ -25,7 +25,7 @@ function StatCard({ label, value, tone }) {
 }
 
 function StatusBadge({ status }) {
-    return <span className={`sim-pill sim-status--${status}`}>{status.replace(/_/g, " ")}</span>;
+    return <span className={`sim-pill sim-status--${status}`}>{status === "med_complete" ? "visit complete" : status.replace(/_/g, " ")}</span>;
 }
 
 function checkProgress(enc) {

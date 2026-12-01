@@ -746,13 +746,13 @@ test("fast_pace: encounters start checked in and can be completed, in both round
 test("instructor_patient: the instructor plays every patient in both rounds", async () => {
     const db = await setup();
     try {
-        const simId = await openLobby(db, "instructor_patient", STUDENTS.slice(0, 3)); // odd one out is an extra actor
+        const simId = await openLobby(db, "instructor_patient", STUDENTS.slice(0, 3));
         await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
         await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
         await rpc(db, INSTRUCTOR, "public.switch_sim_round", simId);
         for (const round of [1, 2]) {
             const encounters = await roundEncounters(db, simId, round);
-            assert.deepEqual(encounters.map((e) => e.patient_actor_id), [INSTRUCTOR]);
+            assert.ok(encounters.length > 0 && encounters.every((e) => e.patient_actor_id === INSTRUCTOR));
         }
     } finally {
         await db.close();
@@ -805,4 +805,93 @@ async function extraTemplate(db) {
     const { rows } = await db.query(`insert into patient_templates (instructor_id, first_name, last_name, age, chief_complaint)
         values ('${INSTRUCTOR}', 'Dan', 'D', 60, 'rash') returning id`);
     return rows.map((r) => r.id);
+}
+
+const FORMATS = {
+    full: ["front_desk", "med", "patient_actor"],
+    fast_pace: ["med", "patient_actor"],
+    instructor_patient: ["front_desk", "med"],
+};
+
+// Lobby templates for every round: up to 6 med students in total, plus spares for uneven groups.
+async function manyTemplates(db) {
+    const ids = [TEMPLATE_1, TEMPLATE_2, TEMPLATE_3];
+    for (let i = 0; i < 6; i++) ids.push(...(await extraTemplate(db)));
+    return ids;
+}
+
+for (const [format, roles] of Object.entries(FORMATS)) {
+    test(`${format}: auto-assign and every switch use only ${roles.join(", ")}, for even and uneven groups`, async () => {
+        const db = await setup();
+        try {
+            const templates = await manyTemplates(db);
+            for (let count = roles.length; count <= 6; count++) {
+                const label = `${format} with ${count} students`;
+                const students = STUDENTS.slice(0, count);
+                const simId = await openLobby(db, format, [INSTRUCTOR, ...students], templates);
+                await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+                await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+
+                for (let round = 1; round <= (format === "full" ? 3 : 2); round++) {
+                    if (round > 1) await rpc(db, INSTRUCTOR, "public.switch_sim_round", simId);
+                    const { rows } = await db.query(`select user_id, sim_role from simulation_participants
+                        where simulation_id = '${simId}' and round = ${round}`);
+                    assert.deepEqual([...new Set(rows.map((r) => r.sim_role))].sort(), roles, `${label}, round ${round}`);
+                    assert.deepEqual(rows.map((r) => r.user_id).sort(), [...students].sort(), `${label}: students only, nobody dropped`);
+
+                    const actors = format === "instructor_patient" ? [INSTRUCTOR]
+                        : rows.filter((r) => r.sim_role === "patient_actor").map((r) => r.user_id);
+                    for (const enc of await roundEncounters(db, simId, round)) {
+                        assert.ok(actors.includes(enc.patient_actor_id), `${label}, round ${round}: patient has an actor`);
+                    }
+                }
+            }
+        } finally {
+            await db.close();
+        }
+    });
+
+    test(`${format}: roles outside the format are rejected on override, start and switch`, async () => {
+        const db = await setup();
+        try {
+            const students = STUDENTS.slice(0, 3);
+            const simId = await openLobby(db, format, students, await manyTemplates(db));
+            for (const role of ["front_desk", "med", "patient_actor", "observer"]) {
+                const override = rpc(db, INSTRUCTOR, "public.override_lobby_assignment", simId, students[0], role);
+                if (roles.includes(role)) await override;
+                else await assert.rejects(override, /not part of this simulation format/, role);
+            }
+
+            // Data that slipped in some other way still cannot start or rotate
+            await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+            await db.exec(`update simulation_lobby_members set assigned_role = 'observer'
+                where simulation_id = '${simId}' and user_id = '${students[0]}'`);
+            await assert.rejects(rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId), /not part of this simulation format/);
+
+            await rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", simId);
+            await rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId);
+            await db.exec(`update simulation_participants set sim_role = 'observer'
+                where simulation_id = '${simId}' and user_id = '${students[0]}'`);
+            await assert.rejects(rpc(db, INSTRUCTOR, "public.switch_sim_round", simId), /not part of this simulation format/);
+        } finally {
+            await db.close();
+        }
+    });
+
+    test(`${format}: too few students, or a role nobody has, is rejected`, async () => {
+        const db = await setup();
+        try {
+            const few = STUDENTS.slice(0, roles.length - 1);
+            const small = await openLobby(db, format, few, await manyTemplates(db));
+            await assert.rejects(rpc(db, INSTRUCTOR, "public.auto_assign_lobby_roles", small), /needs at least/);
+
+            const simId = await openLobby(db, format, STUDENTS.slice(0, 3));
+            for (const [i, student] of STUDENTS.slice(0, 3).entries()) {
+                await rpc(db, INSTRUCTOR, "public.override_lobby_assignment", simId, student, "med", [TEMPLATE_1, TEMPLATE_2, TEMPLATE_3][i]);
+            }
+            await assert.rejects(rpc(db, INSTRUCTOR, "public.start_lobby_simulation", simId), /needs at least one/);
+        } finally {
+            await db.close();
+        }
+    });
 }

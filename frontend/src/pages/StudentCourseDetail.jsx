@@ -257,7 +257,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                     disabled={joiningLobby === sim.id}
                                     onClick={() => handleJoinLobby(sim.id)}>
                                     <span className="sim-nav-alert-dot" />
-                                    {joiningLobby === sim.id ? "Joining…" : "Lobby open — Join →"}
+                                    {joiningLobby === sim.id ? "Joining…" : `Join: ${sim.title} →`}
                                 </button>
                             ))}
                         </React.Fragment>
@@ -523,7 +523,7 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                                 const sim = p.simulations;
                                                 const graded = !!p.reviewed_at;
                                                 const score = p.rubric_scores?.score;
-                                                const SIM_ROLE_LABEL = { med: "Med Student", front_desk: "Front Desk", patient_actor: "Patient Actor", observer: "Patient Actor" };
+                                                const SIM_ROLE_LABEL = { med: "Provider", front_desk: "Front Desk", patient_actor: "Patient", observer: "Patient" };
                                                 return (
                                                     <div key={`${p.simulation_id}-${p.round}`} className="course-detail-section">
                                                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", padding: "1rem 1.25rem", gap: "0.75rem" }}>
@@ -668,9 +668,8 @@ export default function StudentCourseDetail({ course, onNavigate }) {
                                                                             r.sim_role === "patient_actor" ? { background: "#ccfbf1", color: "#0f766e" } :
                                                                                                              { background: "#f1f5f9", color: "#64748b" })
                                                                     }}>
-                                                                        {r.sim_role === "med" ? "Med Student" :
-                                                                         r.sim_role === "front_desk" ? "Front Desk" :
-                                                                         r.sim_role === "patient_actor" ? "Patient Actor" : "Observer"}
+                                                                        {r.sim_role === "med" ? "Provider" :
+                                                                         r.sim_role === "front_desk" ? "Front Desk" : "Patient"}
                                                                     </span>
                                                                 </div>
 

@@ -739,7 +739,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                 <div className="instructor-form-section">
                     <h3 className="instructor-form-section-title">Patient Script</h3>
                     <p className="instructor-baseline-hint">
-                        What the patient says when presenting. Shown to observers and patient actors during the simulation.
+                        What the patient says when presenting. Shown to the student or instructor playing the patient during the simulation.
                     </p>
                     <div className="instructor-form-grid" style={{ marginBottom: "1rem" }}>
                         <div className="student-form-field">

@@ -288,7 +288,7 @@ export default function FrontDeskSimBoard({ simId, onNavigate }) {
                                                         marginLeft: "0.5rem", fontSize: "0.72rem", fontWeight: 600,
                                                         color: isDischarged ? "#64748b" : canDischarge ? "#15803d" : "var(--text-muted)"
                                                     }}>
-                                                        {isDischarged ? "Discharged" : canDischarge ? "Ready for discharge" : enc.status.replace(/_/g, " ")}
+                                                        {isDischarged ? "Discharged" : canDischarge ? "Ready for Discharge" : enc.status.replace(/_/g, " ")}
                                                     </span>
                                                 </span>
                                                 <span style={{ color: "var(--text-muted)" }}>

@@ -3,9 +3,9 @@ import { getSimulation, getMySimRole } from "../services/simulationService.js";
 
 const ROLE_INFO = {
     front_desk:    { label: "Front Desk",    desc: "Find and check in patients. Use the front desk board to manage arrivals." },
-    med:           { label: "Med Student",   desc: "Wait for your assigned patient to be checked in, then open their case." },
-    patient_actor: { label: "Patient Actor", desc: "Walk up to the front desk and play your assigned patient." },
-    observer:      { label: "Patient Actor", desc: "Walk up to the front desk and play your assigned patient." },
+    med:           { label: "Provider",      desc: "See your assigned patient when they are ready, then document the visit." },
+    patient_actor: { label: "Patient",       desc: "Play your assigned patient using the script." },
+    observer:      { label: "Patient",       desc: "Play your assigned patient using the script." },
 };
 
 export default function SimulationLobby({ simId, onNavigate, isStaff = false }) {

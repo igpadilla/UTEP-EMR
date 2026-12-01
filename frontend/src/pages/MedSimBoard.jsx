@@ -167,10 +167,10 @@ export default function MedSimBoard({ simId, onNavigate }) {
                     </button>
                     <div className="sim-board-role">
                         <div className="sim-role-icon sim-role-icon--land sim-role--med">
-                            <img src={ROLE_INFO.med.img} alt="Med Student" />
+                            <img src={ROLE_INFO.med.img} alt="Provider" />
                         </div>
                         <div>
-                            <p className="section-title">Med Board</p>
+                            <p className="section-title">Provider Board</p>
                             <h2>{sim?.title ?? "…"}</h2>
                         </div>
                     </div>
@@ -284,7 +284,7 @@ export default function MedSimBoard({ simId, onNavigate }) {
                                         </span>
 
                                         <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                                            {enc.status.replace(/_/g, " ")}
+                                            {enc.status === "med_complete" ? "visit complete" : enc.status.replace(/_/g, " ")}
                                         </span>
 
                                         <span style={{ display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }}>
@@ -312,7 +312,7 @@ export default function MedSimBoard({ simId, onNavigate }) {
                                                                 style={{ padding: "0.4rem 0.75rem", fontSize: "0.8rem" }}
                                                                 disabled={completing === enc.id || opening === enc.id}
                                                                 onClick={() => handleComplete(enc)}>
-                                                                {completing === enc.id ? "Saving…" : "Mark as seen"}
+                                                                {completing === enc.id ? "Saving…" : "Finish Visit"}
                                                             </button>
                                                         )}
                                                         {enc.status === "checked_in" && (
