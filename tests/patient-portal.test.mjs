@@ -30,7 +30,9 @@ test("patient portal isolates records and exposes only released patient-facing c
     const db = new PGlite();
     try {
         await db.exec(`create role anon; create role authenticated; create role service_role;
-            create schema auth; create table auth.users(id uuid primary key, email text);
+            create schema auth;
+            create table auth.users(id uuid primary key, email text, encrypted_password text,
+                                    raw_app_meta_data jsonb, raw_user_meta_data jsonb);
             create function auth.uid() returns uuid language sql stable as
                 $$ select nullif(current_setting('test.user_id', true), '')::uuid $$;
             grant usage on schema auth, public to authenticated;

@@ -4,8 +4,7 @@ const STORAGE_KEY = "emr:sidebarCollapsed";
 
 function NavIcon({ name }) {
     switch (name) {
-        case "createPatient":
-        case "createStudents":
+        case "create":
             return <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="9" cy="7" r="3" /><path d="M3 20v-2a6 6 0 0112 0v2M19 8v8M15 12h8" /></svg>;
         case "aboutUs":
             return <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7v1" /></svg>;
@@ -44,7 +43,7 @@ function NavIcon({ name }) {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
             );
-        case "students":
+        case "management":
             return (
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -87,6 +86,7 @@ export default function Navbar({
         }
     });
     const [manualOverride, setManualOverride] = useState(null);
+    const [openGroup, setOpenGroup] = useState(null);
 
     useEffect(() => {
         setManualOverride(null);
@@ -128,8 +128,17 @@ export default function Navbar({
     const isAdmin = accountType === "admin";
     const isInstructor = accountType === "instructor";
     const isStudent = accountType === "student";
-    const canManageStudents = isAdmin;
     const showPatients = isAdmin || isInstructor || (isStudent && canUseLivePatients);
+    const managementLinks = [
+        ...(isAdmin ? [{ id: "instructorManagement", label: "Instructor" }, { id: "students", label: "Student" }] : []),
+        ...(showPatients ? [{ id: "patients", label: "Patient" }] : []),
+        ...(isAdmin ? [{ id: "adminManagement", label: "Admin" }] : []),
+    ];
+    const createLinks = [
+        ...(isAdmin ? [{ id: "createInstructor", label: "Instructor" }, { id: "createStudents", label: "Student" }] : []),
+        ...(canCreatePatient ? [{ id: "createPatient", label: "Patient" }] : []),
+        ...(isAdmin ? [{ id: "createAdmin", label: "Admin" }] : []),
+    ];
 
     const navItems = [
         { id: "dashboard", label: "Dashboard" },
@@ -139,14 +148,20 @@ export default function Navbar({
             : isAdmin || isInstructor
               ? [{ id: "courses", label: "Courses" }]
               : []),
-        ...(showPatients ? [{ id: "patients", label: "Patient management" }] : []),
-        ...(canCreatePatient ? [{ id: "createPatient", label: "Create patient" }] : []),
+        ...(managementLinks.length ? [{ id: "management", label: "Management", children: managementLinks }] : []),
+        ...(createLinks.length ? [{ id: "create", label: "Create", children: createLinks }] : []),
         ...(canReadRooms ? [{ id: "rooms", label: "Rooms" }] : []),
-        ...(canManageStudents ? [{ id: "students", label: "Student management" }, { id: "createStudents", label: "Create students" }] : []),
         ...(isAdmin ? [{ id: "auditLog", label: "Audit Log" }] : []),
         { id: "aboutUs", label: "About us" },
         ...(isStudent && canUseLivePatients ? [{ id: "appointments", label: "Appointments" }] : []),
     ];
+    const activeGroup = navItems.find((item) => item.children?.some((child) => child.id === currentPage))?.id;
+    const expandedGroup = openGroup ?? activeGroup;
+
+    function selectPage(page) {
+        setOpenGroup(null);
+        onNavigate(page);
+    }
 
     return (
         <aside
@@ -213,11 +228,42 @@ export default function Navbar({
             <nav className="flex-1 px-2.5 space-y-0.5">
                 {navItems.map((item) => {
                     const isActive = currentPage === item.id;
+                    const expanded = !isCollapsed && expandedGroup === item.id;
+                    if (item.children) return (
+                        <div key={item.id}>
+                            <button type="button" title={isCollapsed ? item.label : undefined}
+                                aria-expanded={expanded} aria-controls={`sidebar-${item.id}`}
+                                onClick={() => {
+                                    if (isCollapsed) handleToggle();
+                                    setOpenGroup(expanded ? "" : item.id);
+                                }}
+                                className={`w-full flex items-center gap-3 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
+                                    isCollapsed ? "justify-center" : "justify-start"
+                                } ${activeGroup === item.id ? "bg-slate-100 text-slate-900" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+                                <NavIcon name={item.id} />
+                                <span className={isCollapsed ? "sr-only" : "truncate"}>{item.label}</span>
+                                {!isCollapsed && <svg className={`ml-auto w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
+                                    viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                                    <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>}
+                            </button>
+                            <div id={`sidebar-${item.id}`} role="group" aria-label={item.label} hidden={!expanded}
+                                className="ml-5 my-1 pl-2 border-l border-slate-200 space-y-0.5">
+                                {item.children.map((child) => <button type="button" key={child.id}
+                                    onClick={() => selectPage(child.id)} aria-current={currentPage === child.id ? "page" : undefined}
+                                    className={`block w-full text-left px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${
+                                        currentPage === child.id ? "bg-utep-blue text-white" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                    }`}>
+                                    {child.label}
+                                </button>)}
+                            </div>
+                        </div>
+                    );
                     return (
                         <button
                             key={item.id}
                             type="button"
-                            onClick={() => onNavigate(item.id)}
+                            onClick={() => selectPage(item.id)}
                             aria-current={isActive ? "page" : undefined}
                             title={isCollapsed ? item.label : undefined}
                             className={`w-full flex items-center gap-3 px-2.5 py-2 text-xs font-medium rounded-sm transition-colors ${

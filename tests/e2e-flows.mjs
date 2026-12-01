@@ -15,6 +15,7 @@
 // Each run creates its own uniquely named data in the LOCAL database only.
 // Output: .cache/e2e-flows/ (or .cache/e2e-flows-ui/): report.md, report.json and a screenshot per step.
 import { chromium } from "playwright";
+import { openAccountPage } from "./account-navigation.mjs";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
@@ -119,7 +120,7 @@ const rowButton = (page, text, button) => page.locator("tr, div").filter({ hasTe
     .filter({ has: page.getByRole("button", { name: button }) }).last().getByRole("button", { name: button });
 
 async function openPatientChart(page) {
-    await go(page, "Patient management");
+    await openAccountPage(page, "Management", "Patient");
     await page.getByPlaceholder("Search by name or age…").fill(PATIENT.last);
     await page.locator("tr.instructor-table-row").filter({ hasText: PATIENT.last }).first().click();
     await page.getByRole("heading", { name: PATIENT_NAME }).waitFor();

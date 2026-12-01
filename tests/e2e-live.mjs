@@ -7,6 +7,7 @@
 // Output: .cache/e2e-live/report.md (+ report.json and one screenshot per page). Refuses to run against
 // anything but a local Supabase, and never stores the password.
 import { chromium } from "playwright";
+import { openAccountGroup, openAccountPage } from "./account-navigation.mjs";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 
 const BASE = process.env.E2E_BASE_URL || "http://localhost:5173";
@@ -81,6 +82,13 @@ for (const [role, email] of ACCOUNTS) {
     // Every page in the navigation.
     const labels = (await nav.getByRole("button").allInnerTexts()).map((t) => t.trim()).filter((t) => t && !/^(UTEP Clinical|EMR)/.test(t));
     for (const label of [...new Set(labels)]) {
+        if (label === "Management" || label === "Create") {
+            const group = await openAccountGroup(page, label);
+            for (const account of await group.getByRole("button").allInnerTexts()) {
+                await check(`page: ${label} / ${account}`, () => openAccountPage(page, label, account));
+            }
+            continue;
+        }
         await check(`page: ${label}`, async () => {
             await nav.getByRole("button", { name: label, exact: true }).first().click();
         });
@@ -94,7 +102,7 @@ for (const [role, email] of ACCOUNTS) {
     }
     if (role !== "student") {
         await check("open first patient chart", async () => {
-            await nav.getByRole("button", { name: "Patient management", exact: true }).click();
+            await openAccountPage(page, "Management", "Patient");
             await page.locator("table tbody tr.instructor-table-row").first().click({ timeout: 8000 });
             await page.getByRole("tablist", { name: "Chart sections" }).waitFor({ timeout: 10000 });
         });
