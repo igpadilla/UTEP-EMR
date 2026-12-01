@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { deleteStudent, updateStudent } from "../services/students.js";
 
-export default function StudentRow({ student, onChanged }) {
+export default function AccountRow({ account, accountType, updateAccount, deleteAccount, onChanged }) {
+    const label = accountType[0].toUpperCase() + accountType.slice(1);
     const [editing, setEditing] = useState(false);
-    const [firstName, setFirstName] = useState(student.first_name ?? "");
-    const [lastName, setLastName] = useState(student.last_name ?? "");
-    const [email, setEmail] = useState(student.email ?? "");
+    const [firstName, setFirstName] = useState(account.first_name ?? "");
+    const [lastName, setLastName] = useState(account.last_name ?? "");
+    const [email, setEmail] = useState(account.email ?? "");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [confirming, setConfirming] = useState("");
 
     function beginEdit() {
-        setFirstName(student.first_name ?? "");
-        setLastName(student.last_name ?? "");
-        setEmail(student.email ?? "");
+        setFirstName(account.first_name ?? "");
+        setLastName(account.last_name ?? "");
+        setEmail(account.email ?? "");
         setError("");
         setConfirming("");
         setEditing(true);
@@ -26,11 +26,11 @@ export default function StudentRow({ student, onChanged }) {
         setBusy(true);
         setError("");
         try {
-            await updateStudent(student.user_id, {
+            await updateAccount(account.user_id, {
                 firstName: firstName.trim(), lastName: lastName.trim(),
             });
             setEditing(false);
-            onChanged("Student name updated.");
+            onChanged(`${label} name updated.`);
         } catch (saveError) {
             setError(saveError.message);
         } finally {
@@ -42,9 +42,9 @@ export default function StudentRow({ student, onChanged }) {
         setBusy(true);
         setError("");
         try {
-            await updateStudent(student.user_id, { email: email.trim() });
+            await updateAccount(account.user_id, { email: email.trim() });
             setEditing(false);
-            onChanged("Student email updated.");
+            onChanged(`${label} email updated.`);
         } catch (saveError) {
             setError(saveError.message);
         } finally {
@@ -56,11 +56,11 @@ export default function StudentRow({ student, onChanged }) {
         setBusy(true);
         setError("");
         try {
-            await updateStudent(student.user_id, { active: !student.active });
+            await updateAccount(account.user_id, { active: !account.active });
             setConfirming("");
-            onChanged(student.active
-                ? "Student deactivated. Their existing work has been kept."
-                : "Student reactivated. They can sign in again.");
+            onChanged(account.active
+                ? accountType === "student" ? "Student deactivated. Their existing work has been kept." : `${label} deactivated. Sign-in is disabled.`
+                : `${label} reactivated. They can sign in again.`);
         } catch (statusError) {
             setError(statusError.message);
         } finally {
@@ -72,8 +72,8 @@ export default function StudentRow({ student, onChanged }) {
         setBusy(true);
         setError("");
         try {
-            await deleteStudent(student.user_id);
-            onChanged("Student account deleted.");
+            await deleteAccount(account.user_id);
+            onChanged(`${label} account deleted.`);
         } catch (deleteError) {
             setError(deleteError.message);
             setConfirming("");
@@ -87,7 +87,7 @@ export default function StudentRow({ student, onChanged }) {
             <tr className="student-edit-row">
                 <td colSpan={4}>
                     <div className="student-edit-heading">
-                        <strong>Edit student</strong>
+                        <strong>Edit {accountType}</strong>
                         <button type="button" className="student-text-button" disabled={busy}
                             onClick={() => { setEditing(false); setError(""); }}>Close</button>
                     </div>
@@ -120,10 +120,10 @@ export default function StudentRow({ student, onChanged }) {
 
     return (
         <tr>
-            <td className="student-name-cell">{`${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() || "Name not set"}</td>
-            <td className="student-email-cell">{student.email}</td>
-            <td><span className={`student-status ${student.active ? "is-active" : "is-inactive"}`}>
-                {student.active ? "Active" : "Inactive"}
+            <td className="student-name-cell">{`${account.first_name ?? ""} ${account.last_name ?? ""}`.trim() || "Name not set"}</td>
+            <td className="student-email-cell">{account.email}</td>
+            <td><span className={`student-status ${account.active && !account.pending_setup ? "is-active" : "is-inactive"}`}>
+                {account.active ? account.pending_setup ? "Password setup required" : "Active" : "Inactive"}
             </span></td>
 
             <td>
@@ -131,7 +131,8 @@ export default function StudentRow({ student, onChanged }) {
                     {confirming ? (
                         <>
                             <span className="student-confirm-label">
-                                {confirming === "delete" ? "Delete permanently?" : "Deactivate login and keep their work?"}
+                                {confirming === "delete" ? "Delete permanently?" : accountType === "student"
+                                    ? "Deactivate login and keep their work?" : `Deactivate this ${accountType}’s login?`}
                             </span>
                             <button type="button" className="student-small-button student-danger-button" disabled={busy}
                                 onClick={confirming === "delete" ? remove : changeStatus}>Confirm</button>
@@ -144,10 +145,10 @@ export default function StudentRow({ student, onChanged }) {
                         <>
                             <button type="button" className="student-small-button" disabled={busy} onClick={beginEdit}>Edit</button>
                             <button type="button" className="student-small-button" disabled={busy}
-                                onClick={() => student.active ? setConfirming("deactivate") : changeStatus()}>
-                                {student.active ? "Deactivate" : "Reactivate"}
+                                onClick={() => account.active ? setConfirming("deactivate") : changeStatus()}>
+                                {account.active ? "Deactivate" : "Reactivate"}
                             </button>
-                            {!student.active && <button type="button" className="student-small-button student-danger-button"
+                            {deleteAccount && !account.active && <button type="button" className="student-small-button student-danger-button"
                                 disabled={busy} onClick={() => setConfirming("delete")}>Delete</button>}
                         </>
                     )}
