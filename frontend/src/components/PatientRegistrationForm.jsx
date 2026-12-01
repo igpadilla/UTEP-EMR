@@ -104,8 +104,8 @@ export default function PatientRegistrationForm( {onPatientCreated}){
                     </div>
                     
                     <div className="student-form-field">
-                        <label>Sex</label>
-                        <select name="sex" value={form.sex} onChange={handleChange} disabled={submitting} style={{ padding: "0.75rem", borderRadius: "0.375rem", border: "1px solid #d1d5db" }}>
+                        <label htmlFor="registration-sex">Sex</label>
+                        <select id="registration-sex" name="sex" value={form.sex} onChange={handleChange} disabled={submitting}>
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
                         </select>

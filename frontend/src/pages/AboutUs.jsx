@@ -1,14 +1,14 @@
 import { useEffect, useRef } from "react";
+import groupPhoto from "../assets/utep-emr-team.png";
 import "./AboutUs.css";
 
 const team = [
-    { name: "Fernando Muñoz", photo: null },
-    { name: "Isaac Padilla", photo: null },
-    { name: "Karina Rivera", photo: null },
-    { name: "Nestor Escobedo", photo: null },
-    { name: "Gildardo Orea", photo: null },
+    "Fernando Muñoz",
+    "Isaac Padilla",
+    "Karina Rivera",
+    "Nestor Escobedo",
+    "Gildardo Orea",
 ];
-const groupPhoto = null;
 
 export default function AboutUs({ signedIn, embedded = false }) {
     const heading = useRef(null);
@@ -34,15 +34,12 @@ export default function AboutUs({ signedIn, embedded = false }) {
             </section>
             <section className="about-team" aria-labelledby="about-team-heading">
                 <h2 id="about-team-heading">Our team</h2>
-                <div className="about-team-layout">
-                    <ul className="about-team-list">{team.map(({ name, photo }) => <li key={name}>
-                        {photo ? <img className="about-portrait" src={photo} alt={name} /> : <div className="about-portrait about-photo-space" aria-label={`Photo space for ${name}`}>Photo</div>}
-                        <span>{name}</span>
-                    </li>)}</ul>
-                    <figure className="about-group-photo">
-                        {groupPhoto ? <img src={groupPhoto} alt="The EMR project team" /> : <div className="about-photo-space">Group photo</div>}
-                    </figure>
-                </div>
+                <figure className="about-group-photo">
+                    <img src={groupPhoto} width="2170" height="725" alt="The five members of the UTEP-EMR project team" />
+                </figure>
+                <ul className="about-team-list">
+                    {team.map((name) => <li key={name}>{name}</li>)}
+                </ul>
             </section>
         </main>
         {!embedded && <footer className="about-footer"><span>UTEP EMR</span></footer>}

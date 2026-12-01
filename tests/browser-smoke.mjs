@@ -66,6 +66,7 @@ try {
         const reply = (data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
         if (url.pathname.endsWith('/rpc/has_permission')) return reply(true);
         if (url.pathname.endsWith('/rpc/log_record_view')) return reply(null);
+        if (url.pathname.endsWith('/rpc/get_phi_audit_log')) return reply([]);
         if (url.pathname.endsWith('/simulation_participants')) return reply([]);
         if (['course_announcements','simulations'].some((table)=>url.pathname.endsWith(`/${table}`))) return reply([]);
         if (url.pathname.endsWith('/rpc/get_course_student_emails')) return reply(roster.map((row)=>({user_id:row.user_id,email:row.email})));
@@ -142,6 +143,19 @@ try {
     await page.getByLabel("Email", { exact: true }).fill("admin@example.edu");
     await page.getByLabel("Password", { exact: true }).fill("test-password");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
+    await page.getByRole("heading", { name: "Audit Log", exact: true }).waitFor();
+    await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
+    for (const role of ["Instructor", "Student", "Admin"]) {
+        await openAccountPage(page, "Create", role);
+        const fields = page.getByRole("region", { name: `Create ${role} Account` }).getByRole("textbox");
+        await fields.first().waitFor();
+        assert.ok(await fields.evaluateAll((inputs) => inputs.length >= 3 && inputs.every((input) => {
+            const style = getComputedStyle(input);
+            const innerHeight = input.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            return innerHeight + 1 >= parseFloat(style.lineHeight);
+        })), `${role} creation fields must fit larger text`);
+    }
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"));
     await openAccountPage(page, "Management", "Student");
     assert.equal(await page.getByLabel("First Name", { exact: true }).count(), 0);
     assert.equal(await page.getByLabel("CSV or XML data").count(), 0);

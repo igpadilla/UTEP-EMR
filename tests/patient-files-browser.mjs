@@ -25,6 +25,7 @@ try {
   if(path.endsWith('/profiles'))return reply({user_id:user.id,first_name:'Demo',last_name:'Admin',account_type:accountType,active:true,must_change_password:false});
   if(path.endsWith('/rpc/has_permission'))return reply(false);
   if(path.endsWith('/rpc/log_record_view'))return reply(null);
+  if(path.endsWith('/rpc/get_phi_audit_log'))return reply([]);
   if(path.endsWith('/rpc/log_patient_export'))return reply(null);
   if(path.endsWith('/rpc/my_live_patient_access'))return reply({read:false,register:false,schedule:false,checkIn:false});
   if(['courses','assigned_cases','simulation_participants','roles','profile_roles','course_enrollments','current_vital_sign_sets','diagnostic_orders'].some(table=>path.endsWith('/'+table)))return reply([]);
@@ -74,6 +75,19 @@ try {
  await page.getByRole('heading',{name:'New patient',exact:true}).waitFor();
  assert.equal(await page.getByRole('tablist',{name:'Chart sections'}).count(),0);
  assert.equal(await page.getByRole('button',{name:'Refresh chart',exact:true}).count(),0);
+ const sex=page.getByLabel('Sex',{exact:true});
+ await page.evaluate(()=>{document.documentElement.style.fontSize='150%';});
+ for(const value of ['', 'Male', 'Female']) {
+  await sex.selectOption(value);
+  const textBox=await sex.evaluate(control=>{
+   const style=getComputedStyle(control);
+   const innerHeight=control.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+   const lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2;
+   return {innerHeight,lineHeight};
+  });
+  assert.ok(textBox.innerHeight+1>=textBox.lineHeight,`The ${value||'Not recorded'} label must fit inside the dropdown at larger text sizes (${JSON.stringify(textBox)})`);
+ }
+ await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
  await page.screenshot({path:`${output}create-patient.png`,fullPage:true});
  await page.getByLabel('First name *',{exact:true}).fill('Sidebar');
  await page.getByLabel('Last name *',{exact:true}).fill('Patient');
@@ -85,6 +99,11 @@ try {
  await page.screenshot({path:`${output}sidebar-patient.png`,fullPage:true});
  await page.getByRole('button',{name:'About us',exact:true}).click();
  await page.getByRole('heading',{name:'About us',exact:true}).waitFor();
+ const team=page.getByRole('region',{name:'Our team',exact:true});
+ const teamPhoto=team.getByRole('img',{name:'The five members of the UTEP-EMR project team',exact:true});
+ await teamPhoto.evaluate(image=>image.decode());
+ assert.equal(await team.getByRole('img').count(),1);
+ assert.equal(await team.getByRole('listitem').count(),5);
  const navigation=page.getByRole('complementary',{name:'Primary navigation'});
  assert.equal(await navigation.getByRole('button',{name:'About us',exact:true}).getAttribute('aria-current'),'page');
  assert.equal(await page.getByRole('link',{name:'Back to app',exact:true}).count(),0);
