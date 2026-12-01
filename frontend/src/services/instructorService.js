@@ -179,18 +179,6 @@ export async function deleteCourse(courseId) {
     if (error) throw error;
 }
 
-// Active instructors an admin can assign to a course.
-export async function getInstructors() {
-    const { data, error } = await supabase
-        .from("profiles")
-        .select("user_id, first_name, last_name")
-        .eq("account_type", "instructor")
-        .eq("active", true)
-        .order("last_name");
-    if (error) throw error;
-    return data;
-}
-
 export async function getClinicalRoles() {
     const { data, error } = await supabase
         .from("roles")

@@ -6,8 +6,8 @@ import {
     deleteCourse,
     getClinicalRoles,
     getCourseStudents,
-    getInstructors,
 } from "../services/instructorService.js";
+import { instructorAccounts } from "../services/staffAccounts.js";
 import { formatFullName } from "../lib/formatName.js";
 
 
@@ -49,6 +49,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
     const [courses, setCourses]       = useState([]);
     const [roles, setRoles]           = useState([]);
     const [instructors, setInstructors] = useState([]);
+    const [instructorSearch, setInstructorSearch] = useState("");
     const [form, setForm]             = useState(EMPTY_FORM);
     const [editingId, setEditingId]   = useState(null);
     const [formOpen, setFormOpen]     = useState(false);
@@ -65,7 +66,6 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                 const [c, r] = await Promise.all([getAllCourses(), getClinicalRoles()]);
                 setCourses(c);
                 setRoles(r);
-                if (canManageStudents) setInstructors(await getInstructors());
             } 
             
             catch (err) {
@@ -78,6 +78,28 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
     }, []
     );
 
+    // Admins search instructors by name or email while typing
+    useEffect(() => {
+        if (!formOpen || !canManageStudents) return;
+        const timer = setTimeout(() => {
+            instructorAccounts.list(1, { search: instructorSearch.trim(), status: "active" })
+                .then((data) => setInstructors(data.accounts))
+                .catch(() => setInstructors([]));
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [instructorSearch, formOpen, canManageStudents]);
+
+    const instructorLabel = (i) => `${formatFullName(i)} — ${i.email}`;
+
+    function handleInstructorInput(e) {
+        const text = e.target.value;
+        const match = instructors.find((i) => instructorLabel(i) === text);
+        setInstructorSearch(text);
+        setForm((prev) => ({ ...prev, instructor_id: match?.user_id ?? "" }));
+        setError("");
+        setSuccess("");
+    }
+
     function handleChange(e) {
         const { name, value } = e.target;
         setForm((prev) => ({ ...prev, [name]: value }));
@@ -88,6 +110,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
     function openAdd() {
         setEditingId(null);
         setForm(EMPTY_FORM);
+        setInstructorSearch("");
         setError("");
         setSuccess("");
         setFormOpen(true);
@@ -101,6 +124,7 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
             discipline: course.discipline ?? "",
             instructor_id: course.instructor_id ?? "",
         });
+        setInstructorSearch(formatFullName(course.profiles));
         setError("");
         setSuccess("");
         setFormOpen(true);
@@ -119,8 +143,8 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
         if (!form.course_number.trim()) { setError("Course number is required."); return; }
         if (!form.crn.trim())           { setError("CRN is required."); return; }
         if (!form.discipline)           { setError("Clinical discipline is required."); return; }
-        if (canManageStudents && !instructors.some((i) => i.user_id === form.instructor_id)) {
-            setError("Choose an instructor for this course."); return;
+        if (canManageStudents && !form.instructor_id) {
+            setError("Search for an instructor and pick one from the list."); return;
         }
 
         setSubmitting(true);
@@ -288,26 +312,27 @@ export default function CourseForm({ onNavigate, canManageStudents = false }) {
                                 {canManageStudents && (
                                     <div className="student-form-field instructor-form-wide">
                                         <label htmlFor="instructor_id">Instructor</label>
-                                        <select
+                                        <input
                                             id="instructor_id"
-                                            name="instructor_id"
-                                            value={form.instructor_id}
-                                            onChange={handleChange}
+                                            type="text"
+                                            list="instructor-options"
+                                            placeholder="Search by name or email"
+                                            value={instructorSearch}
+                                            onChange={handleInstructorInput}
                                             disabled={submitting}
+                                            autoComplete="off"
                                             className="instructor-search-input"
-                                        >
-                                            <option value="">Choose an instructor</option>
+                                        />
+                                        <datalist id="instructor-options">
                                             {instructors.map((i) => (
-                                                <option key={i.user_id} value={i.user_id}>
-                                                    {formatFullName(i)}
-                                                </option>
+                                                <option key={i.user_id} value={instructorLabel(i)} />
                                             ))}
-                                        </select>
-                                        {instructors.length === 0 && (
-                                            <span className="instructor-baseline-hint">
-                                                No instructors yet. Create one from Staff Management first.
-                                            </span>
-                                        )}
+                                        </datalist>
+                                        <span className="instructor-baseline-hint">
+                                            {instructorSearch.trim() && !form.instructor_id && instructors.length === 0
+                                                ? "No matching instructors. Create one from Staff Management first."
+                                                : "Type a name or email, then pick the instructor from the list."}
+                                        </span>
                                     </div>
                                 )}
                             </div>
