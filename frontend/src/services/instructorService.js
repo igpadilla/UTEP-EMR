@@ -135,21 +135,23 @@ export async function getAllCourses() {
     return data;
 }
 
-export async function createCourse({ course_number, crn, discipline }) {
+export async function createCourse({ course_number, crn, discipline, instructor_id }) {
     const { data: { user } } = await supabase.auth.getUser();
     const { data, error } = await supabase
         .from("courses")
-        .insert({ instructor_id: user.id, course_number: course_number.trim(), crn: crn.trim(), discipline: discipline || null })
+        .insert({ instructor_id: instructor_id || user.id, course_number: course_number.trim(), crn: crn.trim(), discipline: discipline || null })
         .select("id, course_number, crn, discipline, vital_range_warnings, instructor_id, profiles!instructor_id ( first_name, last_name )")
         .single();
     if (error) throw error;
     return data;
 }
 
-export async function updateCourse(courseId, { course_number, crn, discipline }) {
+export async function updateCourse(courseId, { course_number, crn, discipline, instructor_id }) {
+    const changes = { course_number: course_number.trim(), crn: crn.trim(), discipline: discipline || null };
+    if (instructor_id) changes.instructor_id = instructor_id;
     const { data, error } = await supabase
         .from("courses")
-        .update({ course_number: course_number.trim(), crn: crn.trim(), discipline: discipline || null })
+        .update(changes)
         .eq("id", courseId)
         .select("id, course_number, crn, discipline, vital_range_warnings, instructor_id, profiles!instructor_id ( first_name, last_name )")
         .single();
@@ -175,6 +177,18 @@ export async function deleteCourse(courseId) {
         .delete()
         .eq("id", courseId);
     if (error) throw error;
+}
+
+// Active instructors an admin can assign to a course.
+export async function getInstructors() {
+    const { data, error } = await supabase
+        .from("profiles")
+        .select("user_id, first_name, last_name")
+        .eq("account_type", "instructor")
+        .eq("active", true)
+        .order("last_name");
+    if (error) throw error;
+    return data;
 }
 
 export async function getClinicalRoles() {

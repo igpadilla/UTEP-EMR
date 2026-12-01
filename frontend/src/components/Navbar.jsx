@@ -141,7 +141,7 @@ export default function Navbar({
     ];
 
     const navItems = [
-        { id: "dashboard", label: "Dashboard" },
+        ...(isAdmin ? [] : [{ id: "dashboard", label: "Dashboard" }]),
         ...(isStudent ? [{ id: "studentCases", label: "Assigned Cases" }] : []),
         ...(isStudent
             ? [{ id: "myCourses", label: "Courses" }]

@@ -12,7 +12,7 @@ export async function login(email, password) {
 
 // Sign out current user
 export async function logout() {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) throw error;
     return true;
 }
