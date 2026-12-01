@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { createStudent } from "../services/students.js";
 import BulkStudentImport from "../components/BulkStudentImport.jsx";
+import { temporaryPassword } from "../lib/temporaryPassword.js";
 
 const EMPTY_FORM = {
 
     firstName: "",
     lastName: "",
     email: "",
-    password: "",
-    confirmPassword: "",
 };
 
 export default function CreateStudents({ onNavigate, canManageAccounts = false }) {
@@ -17,7 +16,7 @@ export default function CreateStudents({ onNavigate, canManageAccounts = false }
     const [submitting, setSubmitting] = useState(false);
     // Store feedback that will be displayed to the user
     const [error, setError] = useState("");
-
+    const password = form.firstName.trim() && form.lastName.trim() ? temporaryPassword(form) : "";
 
 
     // update the matching form properly whenever an input changes
@@ -36,19 +35,13 @@ export default function CreateStudents({ onNavigate, canManageAccounts = false }
         if (!canManageAccounts || submitting) return;
         setError("");
 
-        // The confirmation password is checked only in the browser
-        if (form.password !== form.confirmPassword) {
-            setError("The passwords do not match.");
-            return;
-        }
-
         setSubmitting(true);
 
         try {
-            const student = await createStudent(form);
+            const student = await createStudent({ ...form, password });
 
             onNavigate("studentManagement", null, {
-                notice: `${student.firstName} ${student.lastName} was created successfully.`,
+                notice: `${student.firstName} ${student.lastName} was created successfully. Temporary password: ${password}`,
             });
           
         } 
@@ -152,35 +145,14 @@ export default function CreateStudents({ onNavigate, canManageAccounts = false }
             />
           </div>
 
-          <div className="student-form-field">
+          <div className="student-form-field student-form-field-wide">
             <label htmlFor="student-password">Temporary Password</label>
             <input
               id="student-password"
-              name="password"
-              type="password"
-              value={form.password}
-              onChange={handleChange}
-              autoComplete="new-password"
-              minLength={6}
-              disabled={submitting}
-              required
-            />
-          </div>
-
-          <div className="student-form-field">
-            <label htmlFor="student-confirm-password">
-              Confirm Temporary Password
-            </label>
-            <input
-              id="student-confirm-password"
-              name="confirmPassword"
-              type="password"
-              value={form.confirmPassword}
-              onChange={handleChange}
-              autoComplete="new-password"
-              minLength={6}
-              disabled={submitting}
-              required
+              type="text"
+              value={password}
+              placeholder="Generated from the first and last name"
+              readOnly
             />
           </div>
         </div>

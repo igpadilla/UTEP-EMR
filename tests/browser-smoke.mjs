@@ -167,8 +167,6 @@ try {
     await page.getByLabel("First Name", { exact: true }).fill("   ");
     await page.getByLabel("Last Name", { exact: true }).fill("Smith");
     await page.getByLabel("Email", { exact: true }).fill("ana@example.edu");
-    await page.getByLabel("Temporary Password", { exact: true }).fill("secret1");
-    await page.getByLabel("Confirm Temporary Password", { exact: true }).fill("secret1");
     await page.getByRole("button", { name: "Create Student", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: "First and last names" }).waitFor();
     assert.equal(creationCalls, 0);
@@ -176,6 +174,7 @@ try {
     await page.getByLabel("First Name", { exact: true }).fill("New");
     await page.getByLabel("Last Name", { exact: true }).fill("Student");
     await page.getByLabel("Email", { exact: true }).fill("new.student@example.edu");
+    assert.equal(await page.getByLabel("Temporary Password", { exact: true }).inputValue(), "NStudent2026!UTEP");
     await page.getByRole("button", { name: "Create Student", exact: true }).click();
     await page.getByRole("heading", { name: "Student management", exact: true }).waitFor();
     await page.getByRole("status").filter({hasText:"New Student was created successfully."}).waitFor();

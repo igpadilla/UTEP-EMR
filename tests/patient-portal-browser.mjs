@@ -223,7 +223,7 @@ try {
     await page.setViewportSize({ width:1366, height:1000 });
     await signInAndOpenPatient();
     await page.getByLabel('Patient sign-in email', { exact:true }).fill('new-patient@example.edu');
-    await page.getByLabel('Temporary password', { exact:true }).fill('PatientTemporary123');
+    assert.equal(await page.getByLabel('Temporary password', { exact:true }).inputValue(), 'ADemo2026!UTEP');
     await page.getByRole('button', { name:'Create patient portal access', exact:true }).click();
     await page.getByText('new-patient@example.edu · Active', { exact:true }).waitFor();
     await page.getByRole('button', { name:'Deactivate portal access', exact:true }).click();
