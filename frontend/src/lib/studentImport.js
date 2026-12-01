@@ -1,4 +1,5 @@
 import { validateStudentIdentity, validateStudentEmail } from "../../../supabase/functions/_shared/student-validation.mjs";
+import { temporaryPassword } from "./temporaryPassword.js";
 
 // Parse quoted fields, escaped quotes, CRLF, and line breaks inside quoted fields.
 // Keep source line numbers so a bad row can be found in the original roster.
@@ -100,11 +101,6 @@ export function parseRoster(text) {
     return text.replace(/^\uFEFF/, '').trimStart().startsWith('<') ? parseStudentXml(text) : parseStudentImport(text);
 }
 
-function temporaryPassword() {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("") + "aA1!";
-}
-
 // A retry reuses studentId for accounts already created, and skips completed rows.
 export async function importStudentRows(rows, { createStudent, enrollStudent, onProgress = () => {} }) {
     const results = rows.map((row) => ({ ...row }));
@@ -115,7 +111,7 @@ export async function importStudentRows(rows, { createStudent, enrollStudent, on
         if (!row.studentId) {
             row.status = "creating";
             publish();
-            const password = temporaryPassword();
+            const password = temporaryPassword(row);
             try {
                 const student = await createStudent({ ...row, password });
                 if (!student?.id) throw new Error("The server did not return a student ID.");

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { createPatientPortalAccount, portalAccountStatus, releaseVisitSummary, setPortalAccess } from "../services/patientPortalService.js";
+import { temporaryPassword } from "../lib/temporaryPassword.js";
 import "../pages/PatientPortal.css";
 
 export default function PatientPortalManagement({ patient, visits, canManageAccounts }) {
     const [account, setAccount] = useState(null);
     const [checking, setChecking] = useState(canManageAccounts);
     const [email, setEmail] = useState(patient.email || "");
-    const [password, setPassword] = useState("");
+    const password = temporaryPassword({ firstName: patient.first_name, lastName: patient.last_name });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
@@ -36,8 +37,7 @@ export default function PatientPortalManagement({ patient, visits, canManageAcco
         perform(async () => {
             const created = await createPatientPortalAccount({ patientId: patient.id, email, password });
             setAccount({ email: created.email, active: true });
-            setPassword("");
-            setNotice("Portal access created. Share the sign-in email and temporary password securely. The patient must change the password on first sign-in.");
+            setNotice(`Portal access created. Share the sign-in email and temporary password (${password}) securely. The patient must change the password on first sign-in.`);
         });
     }
 
@@ -57,8 +57,8 @@ export default function PatientPortalManagement({ patient, visits, canManageAcco
                 })}>{account.active ? "Deactivate portal access" : "Reactivate portal access"}</button>
             </div> : <form onSubmit={createAccount}>
                 <label>Patient sign-in email<input type="email" autoComplete="off" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-                <label>Temporary password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-                <p>Use at least 8 characters with a letter and a number. Keep a secure copy before creating access.</p>
+                <label>Temporary password<input type="text" value={password} readOnly /></label>
+                <p>Generated from the patient's name. Keep a secure copy before creating access.</p>
                 <button type="submit" disabled={busy}>Create patient portal access</button>
             </form>}
             <button type="button" disabled={checking || busy} onClick={() => { setError(""); setRefresh((value) => value + 1); }}>Refresh portal status</button>
