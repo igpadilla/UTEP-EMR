@@ -1662,10 +1662,12 @@ button {
   font-weight: 650;
 }
 
-.student-form-field input {
+.student-form-field :is(input, select) {
+  box-sizing: border-box;
   width: 100%;
-  min-height: 42px;
+  min-height: 2.625rem;
   padding: 0.65rem 0.75rem;
+  line-height: 1.4;
 
   border: 1px solid var(--border-dark);
   border-radius: 6px;
@@ -1674,12 +1676,16 @@ button {
   color: var(--text);
 }
 
-.student-form-field input:focus {
+.student-form-field select {
+  padding-inline-end: 1.75rem;
+}
+
+.student-form-field :is(input, select):focus {
   border-color: var(--primary);
   outline: 3px solid var(--primary-light);
 }
 
-.student-form-field input:disabled {
+.student-form-field :is(input, select):disabled {
   background: #f1f5f9;
   cursor: not-allowed;
 }
