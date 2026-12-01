@@ -10,6 +10,8 @@ import PatientLookup from "./pages/PatientLookup.jsx";
 import StudentPatientDetail from "./pages/StudentPatientDetail.jsx";
 import Appointments from "./pages/Appointments.jsx";
 import StudentManagement from "./pages/StudentManagement.jsx";
+import StaffManagement from "./pages/StaffManagement.jsx";
+import CreateAccount from "./pages/CreateAccount.jsx";
 import CreateStudents from "./pages/CreateStudents.jsx";
 import InstructorCases from "./pages/InstructorCases.jsx";
 import TemplateBuilder from "./pages/TemplateBuilder.jsx";
@@ -34,6 +36,7 @@ import MedSimBoard from "./pages/MedSimBoard.jsx";
 import SimulationPatientView from "./pages/SimulationPatientView.jsx";
 import PatientActorSim from "./pages/PatientActorSim.jsx";
 import AuditLog from "./pages/AuditLog.jsx";
+import { adminAccounts, instructorAccounts } from "./services/staffAccounts.js";
 import { stopSimulation } from "./services/simulationService.js";
 
 import {
@@ -45,6 +48,11 @@ import {
 import { getCurrentUserWithProfile } from "./services/profile.js";
 import { hasPermission } from "./services/permissionService.js";
 import { getLivePatientAccess, NO_LIVE_PATIENT_ACCESS, FULL_LIVE_PATIENT_ACCESS } from "./services/clinicalRoleService.js";
+
+const staffRoutes = {
+    admin: { accounts: adminAccounts, managementPage: "adminManagement", createPage: "createAdmin" },
+    instructor: { accounts: instructorAccounts, managementPage: "instructorManagement", createPage: "createInstructor" },
+};
 
 export default function App() {
 
@@ -300,6 +308,7 @@ export default function App() {
         : nav.page === "createPatient" ? "createPatient"
         : nav.page === "studentManagement" ? "students"
         : nav.page === "createStudents" ? "createStudents"
+        : ["adminManagement", "instructorManagement", "createAdmin", "createInstructor"].includes(nav.page) ? nav.page
         : nav.page === "patientManager" ? "patients"
         : nav.page === "patientLookup" || nav.page === "studentPatientDetail" || nav.page === "patientChart" ? "patients"
         : nav.page === "appointments" ? "appointments"
@@ -310,7 +319,7 @@ export default function App() {
         : nav.page === "simulationList" || nav.page === "simulationBuilder" || nav.page === "simulationMonitor" ? "courses"
         : nav.page === "simulationLobby" || nav.page === "simulationLobbyWaiting" || nav.page === "frontDeskSim" || nav.page === "medSim" || nav.page === "patientActorSim" ? "myCourses"
         : nav.page === "simulationLobbyManager" ? "courses"
-        : nav.page === "auditLog" ? "auditLog"
+        : nav.page === "auditLog" || (isAdmin && nav.page === "dashboard") ? "auditLog"
         : nav.page === "rooms" ? "rooms"
         : "dashboard";
 
@@ -341,6 +350,8 @@ export default function App() {
             navigate("aboutUs");
         } else if (page === "auditLog" && isAdmin) {
             navigate("auditLog");
+        } else if (["adminManagement", "instructorManagement", "createAdmin", "createInstructor"].includes(page) && isAdmin) {
+            navigate(page);
         } else if (page === "rooms" && canReadRooms) {
             navigate("rooms");
         } else {
@@ -351,7 +362,9 @@ export default function App() {
     // Live patient pages are for staff and non clinical roles, then all other students are sent to their courses
     const livePatientPage = ["patientLookup", "studentPatientDetail", "appointments"].includes(nav.page)
         || (nav.page === "patientChart" && !nav.caseId);
-    const page = showAbout ? "aboutUs" : isStudent && !liveAccess.read && livePatientPage ? "studentCourses" : nav.page;
+    const page = showAbout ? "aboutUs" : isStudent && !liveAccess.read && livePatientPage ? "studentCourses" : isAdmin && nav.page === "dashboard" ? "auditLog" : nav.page;
+    // Admins have no dashboard; their home page is the audit log
+    const home = isAdmin ? <AuditLog /> : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
 
     let pageContent;
     switch (page) {
@@ -362,7 +375,7 @@ export default function App() {
             pageContent = user.profile.active && (isAdmin || isInstructor)
                 ? <PatientChart key="new-patient" onNavigate={navigate} backTo="patientManager" canEditPatient
                     onPatientCreated={(patient) => navigate("patientChart", patient.id, { backTo: "patientManager" })} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "patientManager":
             pageContent = <PatientManager onNavigate={navigate} />;
@@ -388,30 +401,47 @@ export default function App() {
         case "studentManagement":
             pageContent = canManageStudents
                 ? <StudentManagement onNavigate={navigate} canManageAccounts={isAdmin} notice={nav.notice} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "createStudents":
             pageContent = canManageStudents
                 ? <CreateStudents onNavigate={navigate} canManageAccounts={isAdmin} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
+        case "adminManagement":
+        case "instructorManagement":
+        case "createAdmin":
+        case "createInstructor": {
+            const accountType = page === "adminManagement" || page === "createAdmin" ? "admin" : "instructor";
+            const { accounts, managementPage, createPage } = staffRoutes[accountType];
+            if (!isAdmin) {
+                pageContent = home;
+            } else if (page === createPage) {
+                pageContent = <CreateAccount key={page} onNavigate={navigate} canManageAccounts accountType={accountType}
+                    createAccount={accounts.create} managementPage={managementPage} />;
+            } else {
+                pageContent = <StaffManagement key={page} accountType={accountType} accounts={accounts} createPage={createPage}
+                    onNavigate={navigate} notice={nav.notice} currentUserId={user.id} onSelfDeactivated={loadUser} />;
+            }
+            break;
+        }
         case "appointments":
             pageContent = <Appointments onNavigate={navigate} access={liveAccess} />;
             break;
         case "instructorCases":
             pageContent = canManageCases
                 ? <InstructorCases onNavigate={navigate} fromCourseId={nav.fromCourseId ?? null} fromCourseName={nav.fromCourseName ?? null} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "templateBuilder":
             pageContent = canManageCases
                 ? <TemplateBuilder templateId={nav.id} patientId={nav.fromPatientId ?? null} fromCourseId={nav.fromCourseId ?? null} fromCourseName={nav.fromCourseName ?? null} onNavigate={navigate} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "caseAssign":
             pageContent = canManageCases
                 ? <CaseAssign templateId={nav.id} fromCourseId={nav.fromCourseId ?? null} fromCourseName={nav.fromCourseName ?? null} onNavigate={navigate} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "studentCases":
             pageContent = <StudentCases onNavigate={navigate} openCaseId={nav.openCaseId ?? null} fromCourse={nav.fromCourse ?? null} />;
@@ -427,22 +457,22 @@ export default function App() {
         case "courses":
             pageContent = canManageCourses
                 ? <CourseForm onNavigate={navigate} canManageStudents={canManageStudents} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "courseDetail":
             pageContent = canManageCourses
                 ? <CourseDetail key={nav.id} courseId={nav.id} onNavigate={navigate} canManageStudents={canManageStudents} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "simulationList":
             pageContent = canManageCourses
                 ? <SimulationList courseId={nav.courseId ?? nav.id} courseName={nav.courseName} onNavigate={navigate} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "simulationBuilder":
             pageContent = canManageCourses
                 ? <SimulationBuilder simId={nav.id} courseId={nav.courseId} courseName={nav.courseName} onNavigate={navigate} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "simulationMonitor":
             pageContent = <SimulationMonitor simId={nav.id} courseId={nav.courseId} courseName={nav.courseName} onNavigate={navigate} canManage={canManageCourses} />;
@@ -453,7 +483,7 @@ export default function App() {
         case "simulationLobbyManager":
             pageContent = canManageCourses
                 ? <SimulationLobbyManager simId={nav.id} courseId={nav.courseId} courseName={nav.courseName} onNavigate={navigate} />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "simulationLobbyWaiting":
             pageContent = <SimulationLobbyWaiting simId={nav.id} onNavigate={navigate} />;
@@ -471,16 +501,16 @@ export default function App() {
             pageContent = <PatientActorSim simId={nav.id} onNavigate={navigate} />;
             break;
         case "auditLog":
-            pageContent = isAdmin ? <AuditLog /> : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+            pageContent = isAdmin ? <AuditLog /> : home;
             break;
         case "rooms":
             pageContent = canReadRooms
                 ? <Rooms />
-                : <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+                : home;
             break;
         case "dashboard":
         default:
-            pageContent = <Dashboard user={user} onNavigate={navigate} canUseLivePatients={liveAccess.read} />;
+            pageContent = home;
     }
 
     // Now, the template builder uses the whole screen for the case form and the patient chart.

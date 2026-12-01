@@ -11,6 +11,7 @@ import TagSelector from "../components/TagSelector.jsx";
 import MedicationSelector from "../components/MedicationSelector.jsx";
 import PatientChart from "./PatientChart.jsx";
 import { validateRubric } from "../lib/grading.js";
+import { ageFromDob } from "../lib/age.js";
 import "./TemplateBuilder.css";
 import { getReferralDisciplines } from "../services/referralService.js";
 
@@ -73,6 +74,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
     }
 
     const [form, setForm] = useState(EMPTY_FORM);
+    const dobAge = ageFromDob(form.date_of_birth);
     const [expectationsRubric, setExpectationsRubric] = useState("");
     const [baseline, setBaseline] = useState([{ key: "", value: "" }]);
     const [traps, setTraps] = useState([]);
@@ -317,7 +319,8 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
         }
 
         // Check everything first so every missing field is highlighted, not just the first.
-        const age = parseInt(form.age, 10);
+        // Age comes from the date of birth when there is one
+        const age = ageFromDob(form.date_of_birth) ?? parseInt(form.age, 10);
         const bad = {};
         if (!form.first_name.trim()) bad.first_name = true;
         if (!form.last_name.trim()) bad.last_name = true;
@@ -590,15 +593,22 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                             </div>
 
                             <div className="student-form-field">
-                                <label htmlFor="age">Age <span aria-hidden="true">*</span></label>
-                                <input id="age" name="age" type="number" min="0" max="150" value={form.age}
-                                    onChange={handleChange} required disabled={submitting} aria-invalid={flag("age")} />
+                                <label htmlFor="age">Age {dobAge == null && <span aria-hidden="true">*</span>}</label>
+                                <input id="age" name="age" type="number" min="0" max="150" value={dobAge ?? form.age}
+                                    onChange={handleChange} readOnly={dobAge != null} required={dobAge == null}
+                                    title={dobAge != null ? "Calculated from the date of birth" : undefined}
+                                    disabled={submitting} aria-invalid={flag("age")} />
                             </div>
 
                             <div className="student-form-field">
                                 <label htmlFor="sex">Sex</label>
-                                <input id="sex" name="sex" type="text" value={form.sex}
-                                    onChange={handleChange} disabled={submitting} />
+                                <select id="sex" name="sex" className="instructor-select" value={form.sex}
+                                    onChange={handleChange} disabled={submitting}>
+                                    <option value="">Not recorded</option>
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    {form.sex && !["Male", "Female"].includes(form.sex) && <option value={form.sex}>{form.sex}</option>}
+                                </select>
                             </div>
 
                             <div className="student-form-field">
@@ -729,7 +739,7 @@ export default function TemplateBuilder({ templateId, patientId, fromCourseId = 
                 <div className="instructor-form-section">
                     <h3 className="instructor-form-section-title">Patient Script</h3>
                     <p className="instructor-baseline-hint">
-                        What the patient says when presenting. Shown to observers and patient actors during the simulation.
+                        What the patient says when presenting. Shown to the student or instructor playing the patient during the simulation.
                     </p>
                     <div className="instructor-form-grid" style={{ marginBottom: "1rem" }}>
                         <div className="student-form-field">

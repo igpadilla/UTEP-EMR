@@ -24,7 +24,8 @@ async function setup() {
     await db.exec(`
         create role anon; create role authenticated; create role service_role;
         create schema auth;
-        create table auth.users(id uuid primary key, email text);
+        create table auth.users(id uuid primary key, email text, encrypted_password text,
+                                raw_app_meta_data jsonb, raw_user_meta_data jsonb);
         create function auth.uid() returns uuid language sql stable as
             $$ select nullif(current_setting('test.user_id', true), '')::uuid $$;
         grant usage on schema auth, public to authenticated;
@@ -209,6 +210,9 @@ test("only admins change enrollments while instructors keep their rosters and gr
             values ('${NURSING_COURSE}','${PT_STUDENT}','${ADMIN}')`), /row-level security/);
         await assert.rejects(as(db, ADMIN, `insert into course_enrollments(course_id,student_id,enrolled_by)
             values ('${NURSING_COURSE}','${OTHER_TEACHER}','${ADMIN}')`), /row-level security/);
+        const backupAdmin = "10000000-0000-4000-8000-000000000099";
+        await db.exec(`insert into auth.users (id, email) values ('${backupAdmin}', 'backup-admin@example.test');
+            update profiles set account_type='admin' where user_id='${backupAdmin}';`);
         await db.exec(`update profiles set active=false where user_id='${ADMIN}'`);
         assert.equal((await as(db, ADMIN, `delete from course_enrollments returning id`)).length, 0);
     } finally {

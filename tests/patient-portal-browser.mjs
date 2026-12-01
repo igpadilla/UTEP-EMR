@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { openAccountPage } from './account-navigation.mjs';
 import { createServer } from '../frontend/node_modules/vite/dist/node/index.js';
 
 
@@ -123,8 +124,7 @@ try {
     await page.getByText('Asthma',{exact:true}).waitFor();
     await page.getByText('DEMO · Demo diagnosis',{exact:true}).waitFor();
     await page.getByText('Demo vaccine',{exact:false}).waitFor();
-    assert.equal(await page.getByRole('button', { name:'Student management', exact:true }).count(), 0);
-    assert.equal(await page.getByRole('button', { name:'Create students', exact:true }).count(), 0);
+    assert.equal(await page.getByRole('complementary', { name:'Primary navigation', exact:true }).count(), 0);
     assert.equal(await page.getByRole('button', { name:/Edit|Schedule|Delete|Refill/ }).count(), 0);
     await page.screenshot({ path:`${output}/01-overview.png`, fullPage:true });
     await page.getByRole('heading',{name:'Prescription alerts (1 unread)',exact:true}).waitFor();
@@ -216,14 +216,14 @@ try {
         await page.getByLabel('Email', { exact:true }).fill('admin@example.edu');
         await page.getByLabel('Password', { exact:true }).fill('Temporary123');
         await page.getByRole('button', { name:'Sign In', exact:true }).click();
-        await page.getByRole('button', { name:'Patient management', exact:true }).click();
+        await openAccountPage(page, 'Management', 'Patient');
         await page.getByRole('cell', { name:'Avery Demo', exact:true }).click();
         await page.getByRole('tab', { name:'Visits', exact:true }).click();
     }
     await page.setViewportSize({ width:1366, height:1000 });
     await signInAndOpenPatient();
     await page.getByLabel('Patient sign-in email', { exact:true }).fill('new-patient@example.edu');
-    await page.getByLabel('Temporary password', { exact:true }).fill('PatientTemporary123');
+    assert.equal(await page.getByLabel('Temporary password', { exact:true }).inputValue(), 'ADemo2026!UTEP');
     await page.getByRole('button', { name:'Create patient portal access', exact:true }).click();
     await page.getByText('new-patient@example.edu · Active', { exact:true }).waitFor();
     await page.getByRole('button', { name:'Deactivate portal access', exact:true }).click();

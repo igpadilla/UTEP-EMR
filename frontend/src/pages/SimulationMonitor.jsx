@@ -17,7 +17,7 @@ const STATUS_LABEL = {
     expected: "Expected",
     checked_in: "Checked In",
     in_progress: "In Progress",
-    med_complete: "Med Complete",
+    med_complete: "Ready for Discharge",
     discharged: "Discharged",
     cancelled: "Cancelled",
 };
@@ -142,6 +142,10 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
         ? `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`
         : null;
 
+    // Fast-pace has no front desk, so nobody discharges the patient
+    const statusLabel = (status) =>
+        status === "med_complete" && sim?.sim_format === "fast_pace" ? "Visit Complete" : STATUS_LABEL[status] ?? status;
+
     const byStatus = STATUS_COLS.reduce((acc, s) => {
         acc[s] = encounters.filter(e => e.status === s);
         return acc;
@@ -188,7 +192,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                 }}
                                 onClick={handleSwitchRound}
                                 disabled={switching}>
-                                {switching ? "Switching…" : `Switch Roles → Round ${(sim?.current_round ?? 1) + 1}`}
+                                {switching ? "Switching…" : `Start Round ${(sim?.current_round ?? 1) + 1} (rotate roles)`}
                             </button>
                         )}
                         {canManage && isActive && (
@@ -261,7 +265,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                 padding: "0.5rem 0.75rem", fontWeight: 600, fontSize: "0.8rem",
                                 display: "flex", justifyContent: "space-between"
                             }}>
-                                <span>{STATUS_LABEL[status]}</span>
+                                <span>{statusLabel(status)}</span>
                                 <span style={{ opacity: 0.7 }}>{byStatus[status].length}</span>
                             </div>
                             <div style={{
@@ -290,7 +294,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                             )}
                                             {actor && (
                                                 <div style={{ marginTop: "0.3rem", fontSize: "0.72rem", color: "#0369a1" }}>
-                                                    Actor: {actor}
+                                                    Patient: {actor}
                                                 </div>
                                             )}
                                             {frontDesk && (
@@ -300,7 +304,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                             )}
                                             {medStudent && (
                                                 <div style={{ fontSize: "0.72rem", color: "#7c3aed" }}>
-                                                    Med: {medStudent}
+                                                    Provider: {medStudent}
                                                 </div>
                                             )}
                                         </div>
@@ -468,11 +472,11 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                     {/* Status + assigned staff */}
                                     <div className="monitor-detail-staff">
                                         <span className={`sim-pill sim-status--${selectedEnc.status}`}>
-                                            {STATUS_LABEL[selectedEnc.status] ?? selectedEnc.status}
+                                            {statusLabel(selectedEnc.status)}
                                         </span>
-                                        {selectedEnc.actor && <span className="monitor-staff-actor">Actor: {selectedEnc.actor.first_name} {selectedEnc.actor.last_name}</span>}
+                                        {selectedEnc.actor && <span className="monitor-staff-actor">Patient: {selectedEnc.actor.first_name} {selectedEnc.actor.last_name}</span>}
                                         {selectedEnc.front_desk && <span className="monitor-staff-front-desk">Front desk: {selectedEnc.front_desk.first_name} {selectedEnc.front_desk.last_name}</span>}
-                                        {selectedEnc.med_student && <span className="monitor-staff-med">Med: {selectedEnc.med_student.first_name} {selectedEnc.med_student.last_name}</span>}
+                                        {selectedEnc.med_student && <span className="monitor-staff-med">Provider: {selectedEnc.med_student.first_name} {selectedEnc.med_student.last_name}</span>}
                                     </div>
                                     {selectedEnc.discharge_notes && (
                                         <div className="monitor-followup">
@@ -492,7 +496,7 @@ export default function SimulationMonitor({ simId, courseId, courseName, onNavig
                                     {checks.length > 0 && (
                                         <div>
                                             <p className="sim-label">
-                                                Actor Checklist — {checks.filter(c => progress.includes(c.id)).length}/{checks.length} done
+                                                Patient Checklist — {checks.filter(c => progress.includes(c.id)).length}/{checks.length} done
                                             </p>
                                             <div className="sim-checks">
                                                 {checks.map(c => {

@@ -111,33 +111,36 @@ export default function InstructorCases({ onNavigate, fromCourseId = null, fromC
     }
 
     async function handleArchive(caseId) {
+        setError("");
         try {
             await archiveCase(caseId);
             await fetchAll();
         } catch (err) {
             console.error(err);
-            alert("Failed to archive case.");
+            setError("Failed to archive case.");
         }
     }
 
     async function handleUnarchive(caseId) {
+        setError("");
         try {
             await unarchiveCase(caseId);
             await fetchAll();
         } catch (err) {
             console.error(err);
-            alert("Failed to unarchive case.");
+            setError("Failed to unarchive case.");
         }
     }
 
     async function handleDelete(templateId, patientName) {
         if (!window.confirm(`Delete template "${patientName}"? This cannot be undone.`)) return;
+        setError("");
         try {
             await deleteTemplate(templateId);
             setTemplates((prev) => prev.filter((t) => t.id !== templateId));
         } catch (err) {
             console.error(err);
-            alert("Failed to delete template. It may have active assignments.");
+            setError("Failed to delete template. It may have active assignments.");
         }
     }
 

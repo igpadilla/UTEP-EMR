@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
+import { openAccountGroup, openAccountPage } from "./account-navigation.mjs";
 import { createServer } from "../frontend/node_modules/vite/dist/node/index.js";
 
 
@@ -141,7 +142,7 @@ try {
     await page.getByLabel("Email", { exact: true }).fill("admin@example.edu");
     await page.getByLabel("Password", { exact: true }).fill("test-password");
     await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await page.getByRole("button", { name: "Student management", exact: true }).click();
+    await openAccountPage(page, "Management", "Student");
     assert.equal(await page.getByLabel("First Name", { exact: true }).count(), 0);
     assert.equal(await page.getByLabel("CSV or XML data").count(), 0);
     await page.getByText("Page 1 of 2").waitFor();
@@ -162,13 +163,11 @@ try {
     await page.getByText("Page 1 of 2").waitFor();
     console.log("PASS: directory pagination, search, filters, deactivation, and reactivation");
 
-    await page.getByRole("button", { name: "Create students", exact: true }).click();
+    await openAccountPage(page, "Create", "Student");
     assert.equal(await page.getByRole("heading", { name: "Student Accounts", exact: true }).count(), 0);
     await page.getByLabel("First Name", { exact: true }).fill("   ");
     await page.getByLabel("Last Name", { exact: true }).fill("Smith");
     await page.getByLabel("Email", { exact: true }).fill("ana@example.edu");
-    await page.getByLabel("Temporary Password", { exact: true }).fill("secret1");
-    await page.getByLabel("Confirm Temporary Password", { exact: true }).fill("secret1");
     await page.getByRole("button", { name: "Create Student", exact: true }).click();
     await page.getByRole("alert").filter({ hasText: "First and last names" }).waitFor();
     assert.equal(creationCalls, 0);
@@ -176,6 +175,7 @@ try {
     await page.getByLabel("First Name", { exact: true }).fill("New");
     await page.getByLabel("Last Name", { exact: true }).fill("Student");
     await page.getByLabel("Email", { exact: true }).fill("new.student@example.edu");
+    assert.equal(await page.getByLabel("Temporary Password", { exact: true }).inputValue(), "NStudent2026!UTEP");
     await page.getByRole("button", { name: "Create Student", exact: true }).click();
     await page.getByRole("heading", { name: "Student management", exact: true }).waitFor();
     await page.getByRole("status").filter({hasText:"New Student was created successfully."}).waitFor();
@@ -184,7 +184,7 @@ try {
     await page.getByRole("cell", { name: "new.student@example.edu", exact: true }).waitFor();
     assert.equal(await page.getByLabel("First Name", { exact: true }).count(), 0);
     creationCalls = 0;
-    await page.getByRole("button", { name: "Create students", exact: true }).click();
+    await openAccountPage(page, "Create", "Student");
 
     await page.getByLabel("CSV or XML data").fill("Ana Smith,invalid,P,1");
     await page.getByRole("button", { name: "Run Bulk Import", exact: true }).click();
@@ -255,9 +255,11 @@ try {
     assert.equal(await page.getByRole("button", { name:/^Case Management/ }).count(), 0);
     accountType = "instructor";
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await page.getByRole("button",{name:"Student management",exact:true}).waitFor({state:"hidden"});
-    assert.equal(await page.getByRole("button",{name:"Student management",exact:true}).count(),0);
-    assert.equal(await page.getByRole("button",{name:"Create students",exact:true}).count(),0);
+    for (const group of ["Management", "Create"]) {
+        const menu = await openAccountGroup(page, group);
+        await menu.getByRole("button", { name: "Student", exact: true }).waitFor({ state: "hidden" });
+        assert.deepEqual(await menu.getByRole("button").allInnerTexts(), ["Patient"]);
+    }
     assert.equal(await page.getByRole("button",{name:"Remove",exact:true}).count(),0);
     assert.equal(await page.getByRole("button",{name:"Enroll student",exact:true}).count(),0);
     await page.getByText("01, Student",{exact:true}).waitFor();
@@ -268,7 +270,7 @@ try {
     // An old open admin page also stops showing the account forms after a role change
     accountType = "admin";
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await page.getByRole("button",{name:"Create students",exact:true}).click();
+    await openAccountPage(page, "Create", "Student");
     await page.getByRole("button",{name:"Create Student",exact:true}).waitFor();
     accountType = "instructor";
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -298,7 +300,7 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await page.getByText("Your account is inactive.", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Sign In", exact: true }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Student management", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("complementary", { name: "Primary navigation" }).count(), 0);
     assert.deepEqual(pageErrors, []);
     console.log("PASS: an already-open app signs out a deactivated account on focus; no browser errors");
 
