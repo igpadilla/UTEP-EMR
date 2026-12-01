@@ -57,7 +57,7 @@ export default function SimulationPatientView({ encounterId, simId, onNavigate }
                 <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "1.25rem" }}>
                     <button type="button" className="back-button"
                         onClick={() => onNavigate("medSim", simId)}>
-                        ← Med Board
+                        ← Provider Board
                     </button>
                     <div>
                         <p className="section-title">Simulation — Patient Chart</p>

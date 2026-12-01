@@ -3,10 +3,10 @@ import "./simulation.css";
 
 // Role colors live in simulation.css (.sim-role--<role>).
 export const ROLE_INFO = {
-    med: { label: "Med Student", img: "/sim-icons/med.png", desc: "You will evaluate and treat a patient." },
+    med: { label: "Provider", img: "/sim-icons/med.png", desc: "You will evaluate and treat a patient." },
     front_desk: { label: "Front Desk", img: "/sim-icons/front-desk.png", desc: "You will check in and discharge patients." },
-    patient_actor: { label: "Patient Actor", img: "/sim-icons/patient.png", desc: "You will act as a patient at the front desk." },
-    observer: { label: "Patient Actor", img: "/sim-icons/patient.png", desc: "You will act as a patient at the front desk." },
+    patient_actor: { label: "Patient", img: "/sim-icons/patient.png", desc: "You will play a patient." },
+    observer: { label: "Patient", img: "/sim-icons/patient.png", desc: "You will play a patient." },
 };
 
 export default function RoleReveal({ role, onDone }) {

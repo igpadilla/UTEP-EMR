@@ -196,7 +196,8 @@ test("only admins change enrollments while instructors keep their rosters and gr
             values ('${NURSING_COURSE}','${PT_STUDENT}','${TEACHER}')`), /row-level security/);
         assert.equal((await as(db, TEACHER, `delete from course_enrollments where course_id='${NURSING_COURSE}' returning id`)).length, 0);
         assert.equal((await as(db, TEACHER, `update course_enrollments set course_id='${PT_COURSE}' returning id`)).length, 0);
-        await assert.rejects(as(db, TEACHER, `delete from courses where id='${NURSING_COURSE}'`), /Only admins can delete a course with enrolled students/);
+        // Only admins manage courses, so an instructor's delete removes nothing.
+        assert.equal((await as(db, TEACHER, `delete from courses where id='${NURSING_COURSE}' returning id`)).length, 0);
 
         await as(db, ADMIN, `insert into course_enrollments(course_id,student_id,enrolled_by)
             values ('${NURSING_COURSE}','${PT_STUDENT}','${ADMIN}')`);

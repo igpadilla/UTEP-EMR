@@ -12,10 +12,17 @@ import {
 import { getMyTemplates } from "../services/instructorService.js";
 
 const ROLE_LABELS = {
-    med: { label: "Med Student", color: "#0369a1", bg: "#e0f2fe" },
+    med: { label: "Provider", color: "#0369a1", bg: "#e0f2fe" },
     front_desk: { label: "Front Desk", color: "#7c3aed", bg: "#ede9fe" },
-    patient_actor: { label: "Patient Actor", color: "#0f766e", bg: "#ccfbf1" },
-    observer: { label: "Patient Actor", color: "#0f766e", bg: "#ccfbf1" },
+    patient_actor: { label: "Patient", color: "#0f766e", bg: "#ccfbf1" },
+    observer: { label: "Patient", color: "#0f766e", bg: "#ccfbf1" },
+};
+
+// Roles each format uses. The database enforces the same list (private.sim_format_roles).
+const FORMAT_ROLES = {
+    full: ["med", "front_desk", "patient_actor"],
+    fast_pace: ["med", "patient_actor"],
+    instructor_patient: ["med", "front_desk"],
 };
 
 function memberName(m) {
@@ -41,7 +48,8 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                 getLobbyMembers(simId),
             ]);
             setSim(simData);
-            setMembers(membersData);
+            // The instructor runs the simulation and never takes a student role
+            setMembers(membersData.filter(m => m.user_id !== simData.instructor_id));
         } catch (e) {
             setError(e.message);
         }
@@ -132,7 +140,10 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
     const isActive = sim?.status === "active";
     const isLobby = sim?.status === "lobby";
     const isEnded = sim?.status === "ended";
-    const allRolesAssigned = members.length > 0 && members.every(m => m.assigned_role);
+    const roles = FORMAT_ROLES[sim?.sim_format] ?? FORMAT_ROLES.full;
+    // A role outside the format counts as unassigned
+    const unassigned = members.filter(m => !roles.includes(m.assigned_role)).length;
+    const allRolesAssigned = members.length > 0 && unassigned === 0;
     const canStart = isLobby && allRolesAssigned;
     const maxRounds = sim?.sim_format === "full" ? 3 : 2;
     const canSwitch = isActive && sim?.sim_type === "lobby" && (sim?.current_round ?? 1) < maxRounds;
@@ -142,10 +153,6 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
     const lobbyTids = sim?.lobby_template_ids
         ? (Array.isArray(sim.lobby_template_ids) ? sim.lobby_template_ids : JSON.parse(sim.lobby_template_ids))
         : [];
-
-    const medCount = members.filter(m => m.assigned_role === "med").length;
-    const frontDeskCount = members.filter(m => m.assigned_role === "front_desk").length;
-    const unassigned = members.filter(m => !m.assigned_role).length;
 
     return (
         <div className="emr-app">
@@ -186,8 +193,10 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                     <div style={{ display: "flex", gap: "1rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
                         {[
                             { label: "In lobby", value: members.length, color: "#2563eb", bg: "#eff6ff" },
-                            { label: "Med", value: medCount, color: "#0369a1", bg: "#e0f2fe" },
-                            { label: "Front Desk", value: frontDeskCount, color: "#7c3aed", bg: "#ede9fe" },
+                            ...roles.map(role => ({
+                                ...ROLE_LABELS[role],
+                                value: members.filter(m => m.assigned_role === role).length,
+                            })),
                             { label: "Unassigned", value: unassigned, color: unassigned > 0 ? "#dc2626" : "#15803d", bg: unassigned > 0 ? "#fef2f2" : "#f0fdf4" },
                         ].map(s => (
                             <div key={s.label} style={{ background: s.bg, borderRadius: "8px", padding: "0.5rem 1rem", textAlign: "center", minWidth: "80px" }}>
@@ -205,8 +214,8 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                             <h4 style={{ margin: 0 }}>Waiting Room ({members.length})</h4>
                             {isLobby && (
                                 <button type="button" className="secondary-button"
-                                    onClick={handleAutoAssign} disabled={assigning || members.length < 2}>
-                                    {assigning ? "Assigning…" : "Auto-Assign Roles"}
+                                    onClick={handleAutoAssign} disabled={assigning || members.length < roles.length}>
+                                    {assigning ? "Assigning…" : "Randomly Assign Roles"}
                                 </button>
                             )}
                         </div>
@@ -226,7 +235,7 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                 }}>
                                     <span>Name</span>
                                     <span>Role</span>
-                                    <span>Patient Template</span>
+                                    <span>Patient Case</span>
                                 </div>
                                 {members.map(m => {
                                     const badge = m.assigned_role ? ROLE_LABELS[m.assigned_role] : null;
@@ -244,13 +253,13 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                                 <select
                                                     className="form-input"
                                                     style={{ fontSize: "0.8rem", padding: "0.3rem 0.5rem" }}
-                                                    value={m.assigned_role ?? ""}
+                                                    value={roles.includes(m.assigned_role) ? m.assigned_role : ""}
                                                     onChange={e => handleOverrideRole(m.user_id, e.target.value || null)}
                                                 >
                                                     <option value="">— unassigned —</option>
-                                                    <option value="med">Med Student</option>
-                                                    <option value="front_desk">Front Desk</option>
-                                                    <option value="patient_actor">Patient Actor</option>
+                                                    {roles.map(role => (
+                                                        <option key={role} value={role}>{ROLE_LABELS[role].label}</option>
+                                                    ))}
                                                 </select>
                                             ) : badge ? (
                                                 <span style={{ ...badge, padding: "0.2rem 0.6rem", borderRadius: "999px", fontSize: "0.75rem", fontWeight: 600, display: "inline-block" }}>
@@ -268,7 +277,7 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                                     value={m.assigned_template_id ?? ""}
                                                     onChange={e => handleOverrideTemplate(m.user_id, e.target.value)}
                                                 >
-                                                    <option value="">— select template —</option>
+                                                    <option value="">— select case —</option>
                                                     {lobbyTids.map(tid => {
                                                         const t = templateById[tid];
                                                         return t ? (
@@ -331,14 +340,14 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                         {canSwitch && (
                             <section className="course-detail-section" style={{ padding: "1.25rem", marginBottom: "1rem", background: "#eff6ff", border: "1px solid #bfdbfe" }}>
                                 <h4 style={{ margin: "0 0 0.5rem", color: "#1d4ed8" }}>
-                                    Switch Roles — Round {(sim?.current_round ?? 1) + 1}
+                                    Start Round {(sim?.current_round ?? 1) + 1}
                                 </h4>
                                 <p style={{ fontSize: "0.8rem", color: "#1e40af", marginBottom: "1rem" }}>
                                     {sim?.sim_format === "full"
-                                        ? "Front Desk → Med, Med → Patient Actor, Patient Actor → Front Desk. Each new med student gets a fresh patient."
+                                        ? "Front Desk → Provider, Provider → Patient, Patient → Front Desk. Each new provider gets a fresh patient."
                                         : sim?.sim_format === "fast_pace"
-                                            ? "Patient Actor → Med, Med → Patient Actor. Each new med student gets a fresh patient."
-                                            : "Front Desk → Med, Med → Front Desk. Each new med student gets a fresh patient."}
+                                            ? "Patient → Provider, Provider → Patient. Each new provider gets a fresh patient."
+                                            : "Front Desk → Provider, Provider → Front Desk. Each new provider gets a fresh patient."}
                                 </p>
                                 <button
                                     type="button"
@@ -347,7 +356,7 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                                     onClick={handleSwitchRound}
                                     disabled={switching}
                                 >
-                                    {switching ? "Switching…" : "Switch Roles →"}
+                                    {switching ? "Switching…" : "Rotate Roles →"}
                                 </button>
                             </section>
                         )}
@@ -364,7 +373,7 @@ export default function SimulationLobbyManager({ simId, courseId, courseName, on
                         {/* Templates info */}
                         {lobbyTids.length > 0 && (
                             <section className="course-detail-section" style={{ padding: "1.25rem" }}>
-                                <h4 style={{ margin: "0 0 0.75rem" }}>Lobby Templates ({lobbyTids.length})</h4>
+                                <h4 style={{ margin: "0 0 0.75rem" }}>Patient Cases ({lobbyTids.length})</h4>
                                 {lobbyTids.map((tid, i) => {
                                     const t = templateById[tid];
                                     return (

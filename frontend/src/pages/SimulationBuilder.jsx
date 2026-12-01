@@ -13,9 +13,9 @@ import { getCourseStudents, getMyTemplates } from "../services/instructorService
 
 const ROLES = [
     { value: "front_desk", label: "Front Desk" },
-    { value: "med", label: "Med Student" },
-    { value: "patient_actor", label: "Patient Actor" },
-    { value: "observer", label: "Patient Actor (legacy)" },
+    { value: "med", label: "Provider" },
+    { value: "patient_actor", label: "Patient" },
+    { value: "observer", label: "Patient (legacy)" },
 ];
 
 const DISCIPLINES = [
@@ -120,7 +120,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
         if (!title.trim()) return "Title is required.";
         if (endMode === "timer" && (!duration || duration <= 0)) return "Duration must be a positive number.";
         if (simType === "lobby") {
-            if (lobbyTemplateIds.length < 2) return "Lobby simulations need at least 2 templates (one per round).";
+            if (lobbyTemplateIds.length < 2) return "Lobby simulations need at least 2 cases (one per round).";
             return null;
         }
         // Assigned mode validations
@@ -128,18 +128,18 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
         if (new Set(userIds).size < userIds.length) return "Each person can have only one role.";
         for (const p of participants) {
             if (!p.userId) return "All participant rows must have a user selected.";
-            if (p.simRole === "med" && !p.discipline) return "Med participants require a discipline.";
+            if (p.simRole === "med" && !p.discipline) return "Providers require a discipline.";
         }
         for (const e of encounters) {
             if (!e.templateId) return "All encounter rows must have a template selected.";
-            if (!e.actorId) return "All encounters must have a patient actor assigned.";
-            if (!e.medId) return "All encounters must have a med student assigned.";
+            if (!e.actorId) return "All encounters must have a patient assigned.";
+            if (!e.medId) return "All encounters must have a provider assigned.";
             if (e.arrivalType === "scheduled" && !e.scheduledTime) return "Scheduled encounters require a time.";
             const actorIsParticipant = participants.some(p => p.userId === e.actorId && p.simRole === "patient_actor")
                 || (currentUser && e.actorId === currentUser.id);
-            if (!actorIsParticipant) return "Patient actor must be assigned the patient_actor role in Participants.";
+            if (!actorIsParticipant) return "The person playing the patient must have the Patient role in Participants.";
             const medIsParticipant = participants.some(p => p.userId === e.medId && p.simRole === "med");
-            if (!medIsParticipant) return "Med student must be assigned the med role in Participants.";
+            if (!medIsParticipant) return "The provider must have the Provider role in Participants.";
         }
         const actorCounts = {};
         for (const e of encounters) {
@@ -150,7 +150,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
             if (count > 1 && userId !== currentUser?.id) {
                 const s = allPeopleById[userId];
                 const name = s ? `${s.first_name} ${s.last_name}` : "A student";
-                return `${name} is assigned as patient actor in multiple encounters. Only the instructor can play more than one patient.`;
+                return `${name} is assigned as the patient in multiple encounters. Only the instructor can play more than one patient.`;
             }
         }
         return null;
@@ -342,9 +342,9 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                             <select id="sim-format" className="form-input"
                                 value={simFormat} onChange={e => setSimFormat(e.target.value)}
                                 disabled={!!simId}>
-                                <option value="full">Full — groups of 3 (med + front desk + patient actor), 3-round rotation</option>
-                                <option value="fast_pace">Fast-pace — groups of 2 (med + patient actor), 2-round swap</option>
-                                <option value="instructor_patient">Instructor as patient — groups of 2 (med + front desk), 2-round swap</option>
+                                <option value="full">Full Clinic — Provider + Front Desk + Patient, 3 rounds</option>
+                                <option value="fast_pace">Quick Visit — Provider + Patient, 2 rounds</option>
+                                <option value="instructor_patient">Instructor as Patient — Provider + Front Desk, 2 rounds</option>
                             </select>
                             {!!simId && (
                                 <p style={{ margin: "0.3rem 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
@@ -352,15 +352,15 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                                 </p>
                             )}
                         </div>
-                        <h4 style={{ margin: "0 0 0.5rem" }}>Patient Templates</h4>
+                        <h4 style={{ margin: "0 0 0.5rem" }}>Patient Cases</h4>
                         <p style={{ fontSize: "0.875rem", color: "var(--text-muted)", marginBottom: "1rem" }}>
                             {simFormat === "full"
-                                ? "Need 1 template per student group per round. For 3 students (1 group), select 3 templates to support all 3 rounds."
-                                : "Need 1 template per med student per round. Select 2× as many templates as med students to support both rounds."}
+                                ? "Need 1 case per student group per round. For 3 students (1 group), select 3 cases to support all 3 rounds."
+                                : "Need 1 case per provider per round. Select 2× as many cases as providers to support both rounds."}
                         </p>
                         {templates.length === 0 ? (
                             <p style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
-                                No templates available for this course.
+                                No cases available for this course.
                             </p>
                         ) : (
                             templates.map(t => (
@@ -384,9 +384,9 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                         )}
                         {lobbyTemplateIds.length > 0 && (
                             <p style={{ marginTop: "0.75rem", fontSize: "0.8rem", color: "#0369a1", fontWeight: 600 }}>
-                                {lobbyTemplateIds.length} template{lobbyTemplateIds.length !== 1 ? "s" : ""} selected
+                                {lobbyTemplateIds.length} case{lobbyTemplateIds.length !== 1 ? "s" : ""} selected
                                 {lobbyTemplateIds.length >= 2
-                                    ? ` — supports up to ${Math.floor(lobbyTemplateIds.length / 2)} med students per round`
+                                    ? ` — supports up to ${Math.floor(lobbyTemplateIds.length / 2)} providers per round`
                                     : " — select at least 2"}
                             </p>
                         )}
@@ -424,7 +424,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                                 <label className="form-label">Role</label>
                                 <select className="form-input" value={p.simRole}
                                     onChange={e => updateParticipant(i, "simRole", e.target.value)}>
-                                    {ROLES.map(r => (
+                                    {ROLES.filter(r => r.value !== "observer" || p.simRole === "observer").map(r => (
                                         <option key={r.value} value={r.value}>{r.label}</option>
                                     ))}
                                 </select>
@@ -488,7 +488,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                             </div>
                             <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
                                 <div className="form-group" style={{ flex: 1, minWidth: "160px", marginBottom: 0 }}>
-                                    <label className="form-label">Patient actor</label>
+                                    <label className="form-label">Patient played by</label>
                                     <select className="form-input" value={e.actorId}
                                         onChange={ev => updateEncounter(i, "actorId", ev.target.value)}>
                                         <option value="">— select —</option>
@@ -503,7 +503,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                                     </select>
                                 </div>
                                 <div className="form-group" style={{ flex: 1, minWidth: "160px", marginBottom: 0 }}>
-                                    <label className="form-label">Med student</label>
+                                    <label className="form-label">Provider</label>
                                     <select className="form-input" value={e.medId}
                                         onChange={ev => updateEncounter(i, "medId", ev.target.value)}>
                                         <option value="">— select —</option>
@@ -529,7 +529,7 @@ export default function SimulationBuilder({ simId: initialSimId, courseId, cours
                                     <textarea
                                         className="form-input"
                                         rows={3}
-                                        placeholder="Who is this patient? What should the actor say and do when approaching the front desk?"
+                                        placeholder="Who is this patient? What should they say and do when approaching the front desk?"
                                         value={e.script?.narrative ?? ""}
                                         onChange={ev => updateEncounter(i, "script", { ...e.script, narrative: ev.target.value })}
                                         style={{ resize: "vertical", fontFamily: "inherit" }}

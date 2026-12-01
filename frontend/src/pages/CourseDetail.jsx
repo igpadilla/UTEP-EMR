@@ -1285,9 +1285,9 @@ export default function CourseDetail({ courseId, onNavigate, canManageStudents =
                                     if (studentSims.length === 0) return null;
                                     const SIM_ROLE_LABEL = {
                                         front_desk:    "Front Desk",
-                                        med:           "Med Student",
-                                        patient_actor: "Patient Actor",
-                                        observer:      "Patient Actor",
+                                        med:           "Provider",
+                                        patient_actor: "Patient",
+                                        observer:      "Patient",
                                     };
                                     return (
                                         <>
